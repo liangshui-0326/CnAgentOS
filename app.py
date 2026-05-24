@@ -11,6 +11,11 @@ from tornado.httpserver import HTTPServer
 #引入auth-controllers层
 from app.controllers.auth import LoginHandler, LogoutHandler
 from app.controllers.home import IndexHandler
+#引入后台管理-controllers层
+from app.controllers.admin_auth import AdminLoginHandler, AdminLogoutHandler
+from app.controllers.admin_home import AdminDashboardHandler
+from app.controllers.admin_user import AdminUserListHandler, AdminUserApiHandler
+from app.controllers.admin_pages import AdminDashboardPageHandler, AdminUserListPageHandler, AdminSettingsPageHandler
 #引入db-model层
 from app.models.db import init_db
 
@@ -62,7 +67,7 @@ def make_app():
     settings = dict(
         #预留view层的内容配置
         template_path=os.path.join(base_url,"app","templates"),
-        static_path=os.path.join(base_url,"app","static"),
+        static_path=os.path.join(base_url,"app","stastic"),
         cookie_secret="demo-cookie-secret-change-me",
         login_url="/auth/login",
         xsrf_cookies=True,
@@ -70,10 +75,21 @@ def make_app():
         autoreload=True
     )
     return tornado.web.Application([
+        # 前台路由
         (r"/", IndexHandler),
         (r"/login", LoginHandler),
         (r"/auth/login", LoginHandler),
-        (r"/auth/logout", LogoutHandler),  
+        (r"/auth/logout", LogoutHandler),
+        # 后台管理路由
+        (r"/admin/auth/login", AdminLoginHandler),
+        (r"/admin/auth/logout", AdminLogoutHandler),
+        (r"/admin", AdminDashboardHandler),
+        # 后台页面内容路由（iframe加载）
+        (r"/admin/dashboard", AdminDashboardPageHandler),
+        (r"/admin/user/list", AdminUserListPageHandler),
+        (r"/admin/settings", AdminSettingsPageHandler),
+        # 后台API路由
+        (r"/admin/api/user", AdminUserApiHandler),
     ], **settings)
     
 if __name__=="__main__":
