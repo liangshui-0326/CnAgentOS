@@ -33,7 +33,7 @@ class FunctionRepository:
                        FROM functions f 
                        LEFT JOIN functions p ON f.parent_id = p.id 
                        WHERE f.func_name LIKE ? OR f.func_code LIKE ? 
-                       ORDER BY f.parent_id, f.sort_order LIMIT ? OFFSET ?""",
+                       ORDER BY f.id LIMIT ? OFFSET ?""",
                     (f"%{keyword}%", f"%{keyword}%", limit, offset)
                 ).fetchall()
             else:
@@ -43,7 +43,7 @@ class FunctionRepository:
                     """SELECT f.*, p.func_name as parent_name 
                        FROM functions f 
                        LEFT JOIN functions p ON f.parent_id = p.id 
-                       ORDER BY f.parent_id, f.sort_order LIMIT ? OFFSET ?""",
+                       ORDER BY f.id LIMIT ? OFFSET ?""",
                     (limit, offset)
                 ).fetchall()
         return [dict(row) for row in rows], total

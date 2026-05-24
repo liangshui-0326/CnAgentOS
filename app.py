@@ -16,6 +16,11 @@ from app.controllers.admin_auth import AdminLoginHandler, AdminLogoutHandler
 from app.controllers.admin_home import AdminDashboardHandler
 from app.controllers.admin_user import AdminUserListHandler, AdminUserApiHandler
 from app.controllers.admin_pages import AdminDashboardPageHandler, AdminUserListPageHandler, AdminSettingsPageHandler
+from app.controllers.admin_function import AdminFunctionListHandler, AdminFunctionApiHandler, AdminFunctionTreeHandler
+from app.controllers.admin_role import AdminRoleListHandler, AdminRoleApiHandler, AdminRoleOptionsHandler
+from app.controllers.admin_permission import AdminPermissionAssignHandler, AdminPermissionApiHandler
+from app.controllers.admin_model import AdminModelListHandler, AdminModelApiHandler, AdminModelTestStreamHandler
+from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler
 #引入db-model层
 from app.models.db import init_db
 
@@ -88,8 +93,25 @@ def make_app():
         (r"/admin/dashboard", AdminDashboardPageHandler),
         (r"/admin/user/list", AdminUserListPageHandler),
         (r"/admin/settings", AdminSettingsPageHandler),
+        (r"/admin/function/list", AdminFunctionListHandler),
+        (r"/admin/role/list", AdminRoleListHandler),
+        (r"/admin/permission/assign", AdminPermissionAssignHandler),
+        (r"/admin/model/list", AdminModelListHandler),
+        (r"/admin/watch/source", AdminWatchSourceHandler),
+        (r"/admin/watch/collect", AdminWatchCollectHandler),
+        (r"/admin/watch/data", AdminWatchDataHandler),
         # 后台API路由
         (r"/admin/api/user", AdminUserApiHandler),
+        (r"/admin/api/function", AdminFunctionApiHandler),
+        (r"/admin/api/function/tree", AdminFunctionTreeHandler),
+        (r"/admin/api/role", AdminRoleApiHandler),
+        (r"/admin/api/role/options", AdminRoleOptionsHandler),
+        (r"/admin/api/permission", AdminPermissionApiHandler),
+        (r"/admin/api/model", AdminModelApiHandler),
+        (r"/admin/api/model/test", AdminModelTestStreamHandler),
+        (r"/admin/api/watch/source", AdminWatchSourceApiHandler),
+        (r"/admin/api/watch/collect", AdminWatchCollectApiHandler),
+        (r"/admin/api/watch/data", AdminWatchDataApiHandler),
     ], **settings)
     
 if __name__=="__main__":

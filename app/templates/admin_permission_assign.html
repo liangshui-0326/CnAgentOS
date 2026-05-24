@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>权限分配 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/css/all.min.css') }}">
+    <style>
+        body { background: #f5f5f5; margin: 0; padding: 0; }
+        .container { padding: 20px; background: #fff; margin: 15px; }
+        .role-select-area { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        .function-tree { padding: 10px 0; }
+        .tree-node { padding: 8px 0; }
+        .tree-parent { font-weight: bold; margin-bottom: 5px; }
+        .tree-child { margin-left: 30px; }
+        .tree-child label { margin-right: 15px; }
+        .layui-form-checkbox[lay-skin="primary"] i { width: 14px; height: 14px; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div class="container">
+    <div class="role-select-area">
+        <div class="layui-form">
+            <div class="layui-form-item">
+                <label class="layui-form-label">选择角色</label>
+                <div class="layui-input-inline" style="width: 300px;">
+                    <select id="role-select" lay-filter="role-select">
+                        <option value="">请选择角色</option>
+                    </select>
+                </div>
+                <button class="layui-btn layui-btn-normal" id="btn-save" style="margin-left: 20px;">
+                    <i class="fas fa-save"></i> 保存权限
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="function-tree" id="function-tree">
+        <div style="text-align: center; padding: 40px; color: #999;">
+            <i class="fas fa-info-circle"></i> 请先选择角色
+        </div>
+    </div>
+</div>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['form', 'layer', 'jquery'], function(){
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+
+    var functionTree = [];
+    var checkedIds = [];
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    $.ajax({
+        url: '/admin/api/permission?action=roles',
+        type: 'GET',
+        dataType: 'json',
+        success: function(res){
+            if(res.code === 0){
+                var html = '<option value="">请选择角色</option>';
+                res.data.forEach(function(role){
+                    html += '<option value="' + role.id + '">' + role.role_name + '</option>';
+                });
+                $('#role-select').html(html);
+                form.render('select');
+            }
+        }
+    });
+
+    $.ajax({
+        url: '/admin/api/permission?action=tree',
+        type: 'GET',
+        dataType: 'json',
+        success: function(res){
+            if(res.code === 0){
+                functionTree = res.data;
+            }
+        }
+    });
+
+    form.on('select(role-select)', function(data){
+        var roleId = data.value;
+        if(!roleId){
+            $('#function-tree').html('<div style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-info-circle"></i> 请先选择角色</div>');
+            return;
+        }
+
+        $.ajax({
+            url: '/admin/api/permission?action=role_functions&role_id=' + roleId,
+            type: 'GET',
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    checkedIds = res.data;
+                    renderTree(functionTree, checkedIds);
+                    form.render('checkbox');
+                }
+            }
+        });
+    });
+
+    function renderTree(tree, checkedIds){
+        var html = '';
+        tree.forEach(function(parent){
+            html += '<div class="tree-node">';
+            html += '<div class="tree-parent">';
+            html += '<input type="checkbox" lay-skin="primary" lay-filter="parent-check" value="' + parent.id + '" ' + (checkedIds.indexOf(parent.id) !== -1 ? 'checked' : '') + '>';
+            html += '<span>' + parent.func_name + '</span>';
+            html += '</div>';
+            if(parent.children && parent.children.length > 0){
+                html += '<div class="tree-child">';
+                parent.children.forEach(function(child){
+                    html += '<label style="margin-right: 15px;">';
+                    html += '<input type="checkbox" lay-skin="primary" lay-filter="child-check" value="' + child.id + '" ' + (checkedIds.indexOf(child.id) !== -1 ? 'checked' : '') + '>';
+                    html += '<span>' + child.func_name + '</span>';
+                    html += '</label>';
+                });
+                html += '</div>';
+            }
+            html += '</div>';
+        });
+        $('#function-tree').html(html);
+    }
+
+    form.on('checkbox(parent-check)', function(data){
+        var checked = data.elem.checked;
+        var parentId = data.value;
+        var parent = functionTree.find(function(p){ return p.id == parentId; });
+        if(parent && parent.children){
+            parent.children.forEach(function(child){
+                $('input[value="' + child.id + '"]').prop('checked', checked);
+            });
+        }
+        form.render('checkbox');
+    });
+
+    form.on('checkbox(child-check)', function(data){
+        var parentId = $(data.elem).closest('.tree-child').prev('.tree-parent').find('input').val();
+        var allChecked = true;
+        var parent = functionTree.find(function(p){ return p.id == parentId; });
+        if(parent && parent.children){
+            parent.children.forEach(function(child){
+                if(!$('input[value="' + child.id + '"]').is(':checked')){
+                    allChecked = false;
+                }
+            });
+            $('input[value="' + parentId + '"]').prop('checked', allChecked);
+        }
+        form.render('checkbox');
+    });
+
+    $('#btn-save').click(function(){
+        var roleId = $('#role-select').val();
+        if(!roleId){
+            return layer.msg('请先选择角色', {icon: 2});
+        }
+
+        var functionIds = [];
+        $('#function-tree input[type="checkbox"]:checked').each(function(){
+            functionIds.push(parseInt($(this).val()));
+        });
+
+        var loadIndex = layer.load(1);
+        $.ajax({
+            url: '/admin/api/permission',
+            type: 'POST',
+            data: {
+                action: 'assign',
+                role_id: roleId,
+                function_ids: JSON.stringify(functionIds)
+            },
+            dataType: 'json',
+            success: function(res){
+                layer.close(loadIndex);
+                if(res.code === 0){
+                    layer.msg(res.msg, {icon: 1});
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+            },
+            error: function(xhr){
+                layer.close(loadIndex);
+                layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+            }
+        });
+    });
+});
+</script>
+</body>
+</html>

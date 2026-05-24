@@ -58,14 +58,25 @@ class UserRepository:
                 ).fetchone()
                 total = count_row["total"]
                 rows = conn.execute(
-                    "SELECT id, username, create_at FROM users WHERE username LIKE ? ORDER BY id DESC LIMIT ? OFFSET ?",
+                    """SELECT u.id, u.username, u.create_at, 
+                              GROUP_CONCAT(r.role_name, ',') as roles
+                       FROM users u 
+                       LEFT JOIN user_roles ur ON u.id = ur.user_id 
+                       LEFT JOIN roles r ON ur.role_id = r.id 
+                       WHERE u.username LIKE ? 
+                       GROUP BY u.id ORDER BY u.id DESC LIMIT ? OFFSET ?""",
                     (f"%{keyword}%", limit, offset)
                 ).fetchall()
             else:
                 count_row = conn.execute("SELECT COUNT(*) as total FROM users").fetchone()
                 total = count_row["total"]
                 rows = conn.execute(
-                    "SELECT id, username, create_at FROM users ORDER BY id DESC LIMIT ? OFFSET ?",
+                    """SELECT u.id, u.username, u.create_at, 
+                              GROUP_CONCAT(r.role_name, ',') as roles
+                       FROM users u 
+                       LEFT JOIN user_roles ur ON u.id = ur.user_id 
+                       LEFT JOIN roles r ON ur.role_id = r.id 
+                       GROUP BY u.id ORDER BY u.id DESC LIMIT ? OFFSET ?""",
                     (limit, offset)
                 ).fetchall()
         
@@ -74,7 +85,8 @@ class UserRepository:
             users.append({
                 "id": row["id"],
                 "username": row["username"],
-                "create_at": row["create_at"]
+                "create_at": row["create_at"],
+                "roles": row["roles"] if row["roles"] else "未分配"
             })
         return users, total
 

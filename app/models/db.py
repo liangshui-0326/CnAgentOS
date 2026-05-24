@@ -79,6 +79,69 @@ def init_db():
 				)
 			"""
 			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS models(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				model_name TEXT NOT NULL,
+				model_code TEXT NOT NULL UNIQUE,
+				api_key TEXT NOT NULL,
+				base_url TEXT NOT NULL,
+				api_model TEXT NOT NULL,
+				is_default INTEGER NOT NULL DEFAULT 0,
+				is_enabled INTEGER NOT NULL DEFAULT 1,
+				description TEXT DEFAULT '',
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS model_usage(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				model_id INTEGER NOT NULL,
+				prompt_tokens INTEGER NOT NULL DEFAULT 0,
+				completion_tokens INTEGER NOT NULL DEFAULT 0,
+				total_tokens INTEGER NOT NULL DEFAULT 0,
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS watch_sources(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				source_name TEXT NOT NULL,
+				source_code TEXT NOT NULL UNIQUE,
+				base_url TEXT NOT NULL,
+				url_template TEXT NOT NULL,
+				method TEXT NOT NULL DEFAULT 'GET',
+				headers_config TEXT DEFAULT '{}',
+				params_config TEXT DEFAULT '{}',
+				item_selector TEXT DEFAULT '',
+				field_rules TEXT DEFAULT '{}',
+				is_enabled INTEGER NOT NULL DEFAULT 1,
+				description TEXT DEFAULT '',
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS watch_data(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				source_id INTEGER NOT NULL,
+				source_name TEXT DEFAULT '',
+				title TEXT NOT NULL,
+				url TEXT DEFAULT '',
+				author TEXT DEFAULT '',
+				publish_time TEXT DEFAULT '',
+				content TEXT DEFAULT '',
+				summary TEXT DEFAULT '',
+				collected_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
 		
 		# 初始化默认超级管理员角色
 		cursor = conn.execute("SELECT COUNT(*) as cnt FROM roles WHERE role_name='超级管理员'")
@@ -105,12 +168,60 @@ def init_db():
 				("角色列表", "role_list", 8, "/admin/role/list", "", 1, 1, "角色列表页面"),
 				("权限管理", "perm_manage", 0, "", "fas fa-key", 6, 1, "权限管理模块"),
 				("权限分配", "perm_assign", 10, "/admin/permission/assign", "", 1, 1, "权限分配页面"),
+				("模型管理", "model_manage", 0, "", "fas fa-brain", 7, 1, "AI模型管理模块"),
+				("模型列表", "model_list", 12, "/admin/model/list", "", 1, 1, "模型列表页面"),
+				("瞭望管理", "watch_manage", 0, "", "fas fa-satellite-dish", 8, 1, "智能数据采集模块"),
+				("数据源管理", "watch_source", 18, "/admin/watch/source", "", 1, 1, "瞭望数据源管理"),
+				("瞭望采集", "watch_collect", 18, "/admin/watch/collect", "", 2, 1, "瞭望采集控制台"),
+				("数据仓库", "watch_data", 18, "/admin/watch/data", "", 3, 1, "采集数据仓库"),
 			]
 			for func_name, func_code, parent_id, menu_url, icon, sort_order, is_enabled, desc in default_functions:
 				conn.execute(
 					"INSERT INTO functions(func_name, func_code, parent_id, menu_url, icon, sort_order, is_enabled, description) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
 					(func_name, func_code, parent_id, menu_url, icon, sort_order, is_enabled, desc)
 				)
+		
+		# 初始化默认模型
+		cursor = conn.execute("SELECT COUNT(*) as cnt FROM models")
+		row = cursor.fetchone()
+		if row["cnt"] == 0:
+			conn.execute(
+				"INSERT INTO models(model_name, model_code, api_key, base_url, api_model, is_default, is_enabled, description) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+				("DeepSeek V3", "deepseek-v3", "sk-aigc-2514632713e686bf121f3c05b0f6318011f29da7", "https://aigc-api.aitoolcore.com/api/v1", "deepseek-v3", 1, 1, "默认AI模型服务")
+			)
+		
+		# 初始化默认瞭望数据源
+		cursor = conn.execute("SELECT COUNT(*) as cnt FROM watch_sources")
+		row = cursor.fetchone()
+		if row["cnt"] == 0:
+			import json
+			headers = json.dumps({
+				"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+				"Accept-Language": "zh-CN,zh;q=0.9",
+				"Cache-Control": "no-cache",
+				"Pragma": "no-cache",
+				"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+				"Referer": "https://news.baidu.com/"
+			}, ensure_ascii=False)
+			params = json.dumps({
+				"rtt": "1",
+				"bsst": "1",
+				"cl": "2",
+				"tn": "news",
+				"rsv_dl": "ns_pc",
+				"word": "{keyword}",
+				"pn": "{page}"
+			}, ensure_ascii=False)
+			field_rules = json.dumps({
+				"title": ".news-title a, h3 a, .result c-container h3 a",
+				"url": ".news-title a[href], h3 a[href], .result c-container h3 a[href]",
+				"author": ".news-source, span.c-color-gray, .source",
+				"time": ".c-color-gray2, span.c-color-gray2, .time"
+			}, ensure_ascii=False)
+			conn.execute(
+				"INSERT INTO watch_sources(source_name, source_code, base_url, url_template, method, headers_config, params_config, item_selector, field_rules, description) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				("百度新闻", "baidu_news", "https://www.baidu.com", "/s", "GET", headers, params, ".result, .news-item, c-container", field_rules, "百度新闻搜索引擎，支持关键词和分页采集")
+			)
 		
 		# 为超级管理员分配所有权限
 		cursor = conn.execute("SELECT id FROM roles WHERE role_name='超级管理员'")

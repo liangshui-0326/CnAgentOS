@@ -41,8 +41,13 @@
 </div>
 
 <script type="text/html" id="toolbar">
-    <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
-    <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="delete"><i class="fas fa-trash"></i> 删除</a>
+    {% raw '{{# if(d.id == 1){ }}' %}
+        <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 改密码</a>
+        <span style="color: #999; font-size: 12px;">系统用户</span>
+    {% raw '{{# } else { }}' %}
+        <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+        <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="delete"><i class="fas fa-trash"></i> 删除</a>
+    {% raw '{{# } }}' %}
 </script>
 
 <script type="text/html" id="user-form-template">
@@ -58,6 +63,14 @@
             <label class="layui-form-label">密码</label>
             <div class="layui-input-block">
                 <input type="password" name="password" id="form-password" placeholder="请输入密码（编辑时留空表示不修改）" class="layui-input" autocomplete="off">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">角色</label>
+            <div class="layui-input-block">
+                <select name="role_id" id="form-role" lay-search>
+                    <option value="">请选择角色</option>
+                </select>
             </div>
         </div>
         <div class="layui-form-item">
@@ -108,10 +121,12 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         limits: [10, 20, 50, 100],
         cols: [[
             {type: 'checkbox', fixed: 'left'},
-            {field: 'id', title: 'ID', width: 80, sort: true, fixed: 'left'},
+            {type: 'numbers', title: '序号', width: 80, fixed: 'left'},
+            {field: 'id', title: 'ID', width: 80, hide: true},
             {field: 'username', title: '用户名', minWidth: 150},
+            {field: 'roles', title: '角色', minWidth: 150},
             {field: 'create_at', title: '创建时间', width: 180},
-            {title: '操作', width: 180, toolbar: '#toolbar', fixed: 'right'}
+            {title: '操作', width: 220, toolbar: '#toolbar', fixed: 'right'}
         ]],
         parseData: function(res){
             return {
@@ -164,17 +179,55 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
 
     function openUserForm(action, data){
         var title = action === 'add' ? '新增用户' : '编辑用户';
+        var isAdmin = data && data.id == 1;
+        if(isAdmin){
+            title = '修改密码';
+        }
         layer.open({
             type: 1,
             title: title,
-            area: ['500px', '300px'],
+            area: ['500px', '400px'],
             content: $('#user-form-template').html(),
             success: function(layero, index){
                 form.render();
+
+                $.ajax({
+                    url: '/admin/api/user?action=roles',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(res){
+                        if(res.code === 0){
+                            var html = '<option value="">请选择角色</option>';
+                            res.data.forEach(function(role){
+                                html += '<option value="' + role.id + '">' + role.role_name + '</option>';
+                            });
+                            $('#form-role').html(html);
+                            form.render('select');
+                        }
+                    }
+                });
+
                 if(action === 'edit' && data){
                     $('#form-id').val(data.id);
                     $('#form-username').val(data.username);
                     $('#form-password').attr('placeholder', '留空表示不修改密码');
+                    if(isAdmin){
+                        $('#form-username').prop('disabled', true);
+                        $('#form-role').prop('disabled', true);
+                        $('#form-password').attr('placeholder', '请输入新密码');
+                    } else {
+                        $.ajax({
+                            url: '/admin/api/user?action=user_roles&user_id=' + data.id,
+                            type: 'GET',
+                            dataType: 'json',
+                            success: function(res){
+                                if(res.code === 0 && res.data.length > 0){
+                                    $('#form-role').val(res.data[0].id);
+                                    form.render('select');
+                                }
+                            }
+                        });
+                    }
                 }
 
                 $('#btn-cancel').click(function(){
@@ -184,6 +237,11 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
                 form.on('submit(submit-form)', function(formData){
                     var field = formData.field;
                     field.action = action;
+                    
+                    if(isAdmin && !field.password){
+                        layer.msg('请输入新密码', {icon: 2});
+                        return false;
+                    }
                     
                     console.log('提交数据:', field);
                     
