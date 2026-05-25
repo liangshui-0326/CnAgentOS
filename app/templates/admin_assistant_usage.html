@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>助手调用统计 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+    <style>
+        body { background: #0a0e27; margin: 0; padding: 0; min-height: 100vh; }
+        .container { padding: 20px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .back-btn { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.7); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .stat-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px; padding: 24px;
+            transition: all 0.3s ease;
+        }
+        .stat-card:hover {
+            border-color: rgba(102,126,234,0.4);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px rgba(102,126,234,0.15);
+        }
+        .stat-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+        .stat-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 20px;
+        }
+        .stat-name { font-size: 18px; font-weight: 600; color: #fff; }
+        .stat-code { font-size: 12px; color: rgba(255,255,255,0.4); }
+        .stat-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 24px; font-weight: 700; color: #667eea; }
+        .stat-label { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+        .stat-item.total .stat-value { color: #5fb878; }
+        .stat-item.prompt .stat-value { color: #ffb800; }
+        .stat-item.completion .stat-value { color: #f5576c; }
+        .empty-state { text-align: center; padding: 60px 20px; color: rgba(255,255,255,0.4); }
+        .empty-state i { font-size: 48px; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="toolbar">
+        <button class="layui-btn back-btn" onclick="history.back()"><i class="fas fa-arrow-left"></i> 返回助手配置</button>
+        <div style="color: rgba(255,255,255,0.5); font-size: 14px;">
+            <i class="fas fa-calendar"></i> 统计周期：最近 {{ days }} 天
+        </div>
+    </div>
+
+    <div class="stats-grid" id="stats-grid">
+        {% if stats %}
+            {% for s in stats %}
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon"><i class="fas fa-robot"></i></div>
+                    <div>
+                        <div class="stat-name">{{ s['assistant_name'] }}</div>
+                        <div class="stat-code">{{ s['assistant_code'] }}</div>
+                    </div>
+                </div>
+                <div class="stat-body">
+                    <div class="stat-item total">
+                        <div class="stat-value">{{ s['call_count'] }}</div>
+                        <div class="stat-label">调用次数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">{{ s['total_tokens'] }}</div>
+                        <div class="stat-label">总 Token</div>
+                    </div>
+                    <div class="stat-item prompt">
+                        <div class="stat-value">{{ s['prompt_tokens'] }}</div>
+                        <div class="stat-label">Prompt Token</div>
+                    </div>
+                    <div class="stat-item completion">
+                        <div class="stat-value">{{ s['completion_tokens'] }}</div>
+                        <div class="stat-label">Completion Token</div>
+                    </div>
+                </div>
+            </div>
+            {% end %}
+        {% else %}
+            <div class="empty-state" style="grid-column: 1/-1;">
+                <i class="fas fa-chart-bar"></i>
+                <p>暂无调用统计数据</p>
+            </div>
+        {% end %}
+    </div>
+</div>
+
+</body>
+</html>

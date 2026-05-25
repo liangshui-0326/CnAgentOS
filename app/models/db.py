@@ -142,6 +142,40 @@ def init_db():
 				)
 			"""
 			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS assistants(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				assistant_name TEXT NOT NULL,
+				assistant_code TEXT NOT NULL UNIQUE,
+				icon TEXT DEFAULT 'fas fa-robot',
+				prompt_template TEXT NOT NULL DEFAULT '',
+				model_id INTEGER NOT NULL DEFAULT 0,
+				sort_order INTEGER NOT NULL DEFAULT 0,
+				is_enabled INTEGER NOT NULL DEFAULT 1,
+				api_key TEXT DEFAULT '',
+				api_url TEXT DEFAULT '',
+				description TEXT DEFAULT '',
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS chat_history(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				user_id INTEGER NOT NULL DEFAULT 0,
+				assistant_id INTEGER NOT NULL DEFAULT 0,
+				model_id INTEGER NOT NULL DEFAULT 0,
+				role TEXT NOT NULL DEFAULT 'user',
+				content TEXT NOT NULL,
+				prompt_tokens INTEGER NOT NULL DEFAULT 0,
+				completion_tokens INTEGER NOT NULL DEFAULT 0,
+				total_tokens INTEGER NOT NULL DEFAULT 0,
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
 		
 		# 初始化默认超级管理员角色
 		cursor = conn.execute("SELECT COUNT(*) as cnt FROM roles WHERE role_name='超级管理员'")
@@ -174,6 +208,8 @@ def init_db():
 				("数据源管理", "watch_source", 18, "/admin/watch/source", "", 1, 1, "瞭望数据源管理"),
 				("瞭望采集", "watch_collect", 18, "/admin/watch/collect", "", 2, 1, "瞭望采集控制台"),
 				("数据仓库", "watch_data", 18, "/admin/watch/data", "", 3, 1, "采集数据仓库"),
+				("数字员工", "agent_manage", 0, "", "fas fa-user-astronaut", 9, 1, "数字员工管理模块"),
+				("助手配置", "agent_config", 24, "/admin/agent/config", "", 1, 1, "助手配置管理"),
 			]
 			for func_name, func_code, parent_id, menu_url, icon, sort_order, is_enabled, desc in default_functions:
 				conn.execute(
@@ -222,6 +258,23 @@ def init_db():
 				"INSERT INTO watch_sources(source_name, source_code, base_url, url_template, method, headers_config, params_config, item_selector, field_rules, description) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				("百度新闻", "baidu_news", "https://www.baidu.com", "/s", "GET", headers, params, ".result, .news-item, c-container", field_rules, "百度新闻搜索引擎，支持关键词和分页采集")
 			)
+		
+		# 初始化默认数字员工助手
+		cursor = conn.execute("SELECT COUNT(*) as cnt FROM assistants")
+		row = cursor.fetchone()
+		if row["cnt"] == 0:
+			default_assistants = [
+				("数据助手", "data_assistant", "fas fa-database", "你是一个专业的数据分析助手。请帮助用户分析和理解数据相关问题。回答要准确、简洁，基于数据事实。", 0, 1, "", "", "专业数据分析助手，帮助用户理解和分析数据"),
+				("天气助手", "weather_assistant", "fas fa-cloud-sun", "你是一个天气查询助手。请帮助用户查询天气信息。如果用户提供了城市名，请调用天气API获取实时天气数据。", 0, 1, "", "", "天气查询助手，提供实时天气信息"),
+				("新闻助手", "news_assistant", "fas fa-newspaper", "你是一个新闻助手。请帮助用户获取最新的新闻资讯。回答要客观、准确，引用可靠的新闻来源。", 0, 1, "", "", "新闻聚合助手，提供最新新闻资讯"),
+				("音乐助手", "music_assistant", "fas fa-music", "你是一个音乐推荐助手。请根据用户的喜好推荐音乐，介绍歌手和歌曲背景。如果暂时没有真实接口，请返回推荐话术。", 0, 1, "", "", "音乐推荐助手，提供音乐推荐和介绍"),
+				("电影助手", "movie_assistant", "fas fa-film", "你是一个电影推荐助手。请根据用户的喜好推荐电影，介绍电影剧情和评价。如果暂时没有真实接口，请返回推荐话术。", 0, 1, "", "", "电影推荐助手，提供电影推荐和介绍"),
+			]
+			for i, (name, code, icon, prompt, model_id, enabled, api_key, api_url, desc) in enumerate(default_assistants):
+				conn.execute(
+					"INSERT INTO assistants(assistant_name, assistant_code, icon, prompt_template, model_id, sort_order, is_enabled, api_key, api_url, description) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					(name, code, icon, prompt, model_id, i + 1, enabled, api_key, api_url, desc)
+				)
 		
 		# 为超级管理员分配所有权限
 		cursor = conn.execute("SELECT id FROM roles WHERE role_name='超级管理员'")

@@ -11,6 +11,7 @@ from tornado.httpserver import HTTPServer
 #引入auth-controllers层
 from app.controllers.auth import LoginHandler, LogoutHandler
 from app.controllers.home import IndexHandler
+from app.controllers.chat import ChatHandler, ChatSendHandler, ChatHistoryApiHandler, ChatClearHandler
 #引入后台管理-controllers层
 from app.controllers.admin_auth import AdminLoginHandler, AdminLogoutHandler
 from app.controllers.admin_home import AdminDashboardHandler
@@ -21,6 +22,7 @@ from app.controllers.admin_role import AdminRoleListHandler, AdminRoleApiHandler
 from app.controllers.admin_permission import AdminPermissionAssignHandler, AdminPermissionApiHandler
 from app.controllers.admin_model import AdminModelListHandler, AdminModelApiHandler, AdminModelTestStreamHandler
 from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler
+from app.controllers.admin_assistant import AdminAssistantConfigHandler, AdminAssistantApiHandler, AdminAssistantUsageHandler
 #引入db-model层
 from app.models.db import init_db
 
@@ -85,6 +87,10 @@ def make_app():
         (r"/login", LoginHandler),
         (r"/auth/login", LoginHandler),
         (r"/auth/logout", LogoutHandler),
+        (r"/chat", ChatHandler),
+        (r"/api/chat/send", ChatSendHandler),
+        (r"/api/chat/history", ChatHistoryApiHandler),
+        (r"/api/chat/clear", ChatClearHandler),
         # 后台管理路由
         (r"/admin/auth/login", AdminLoginHandler),
         (r"/admin/auth/logout", AdminLogoutHandler),
@@ -100,6 +106,8 @@ def make_app():
         (r"/admin/watch/source", AdminWatchSourceHandler),
         (r"/admin/watch/collect", AdminWatchCollectHandler),
         (r"/admin/watch/data", AdminWatchDataHandler),
+        (r"/admin/agent/config", AdminAssistantConfigHandler),
+        (r"/admin/agent/usage", AdminAssistantUsageHandler),
         # 后台API路由
         (r"/admin/api/user", AdminUserApiHandler),
         (r"/admin/api/function", AdminFunctionApiHandler),
@@ -112,6 +120,7 @@ def make_app():
         (r"/admin/api/watch/source", AdminWatchSourceApiHandler),
         (r"/admin/api/watch/collect", AdminWatchCollectApiHandler),
         (r"/admin/api/watch/data", AdminWatchDataApiHandler),
+        (r"/admin/api/assistant", AdminAssistantApiHandler),
     ], **settings)
     
 if __name__=="__main__":

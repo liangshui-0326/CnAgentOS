@@ -91,6 +91,12 @@ class ModelRepository:
         return dict(row) if row else None
 
     @staticmethod
+    def get_enabled_models():
+        with get_connection() as conn:
+            rows = conn.execute("SELECT * FROM models WHERE is_enabled=1 ORDER BY is_default DESC, id ASC").fetchall()
+        return [dict(row) for row in rows]
+
+    @staticmethod
     def record_usage(model_id, prompt_tokens, completion_tokens, total_tokens):
         try:
             with get_connection() as conn:

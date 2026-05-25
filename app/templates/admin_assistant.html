@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>助手配置 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+    <style>
+        body { background: #0a0e27; margin: 0; padding: 0; min-height: 100vh; }
+        .container { padding: 20px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .search-box { display: flex; gap: 10px; align-items: center; }
+        .search-box .layui-input { width: 200px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; }
+        .search-box .layui-input::placeholder { color: rgba(255,255,255,0.4); }
+        .btn-search { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: #fff; }
+        .btn-add { background: linear-gradient(135deg, #5fb878 0%, #3aa05c 100%); border: none; color: #fff; }
+        .btn-stats { background: linear-gradient(135deg, #f093fb, #f5576c); border: none; color: #fff; }
+        .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .assistant-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px; padding: 24px;
+            transition: all 0.3s ease; position: relative;
+            cursor: grab;
+        }
+        .assistant-card:hover {
+            border-color: rgba(102,126,234,0.4);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px rgba(102,126,234,0.15);
+        }
+        .assistant-card.dragging { opacity: 0.5; }
+        .card-header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+        .card-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 20px;
+        }
+        .card-title { font-size: 18px; font-weight: 600; color: #fff; }
+        .card-code { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+        .card-body { margin-bottom: 16px; }
+        .card-prompt {
+            font-size: 13px; color: rgba(255,255,255,0.5);
+            line-height: 1.6; max-height: 60px; overflow: hidden;
+            text-overflow: ellipsis; display: -webkit-box;
+            -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+        }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; }
+        .card-model { font-size: 12px; color: #667eea; }
+        .card-actions { display: flex; gap: 8px; }
+        .card-actions .layui-btn { padding: 0 12px; height: 28px; line-height: 28px; font-size: 12px; border-radius: 6px; }
+        .status-badge {
+            position: absolute; top: 12px; right: 12px;
+            padding: 3px 10px; border-radius: 10px; font-size: 11px;
+        }
+        .status-enabled { background: rgba(95,184,120,0.2); color: #5fb878; }
+        .status-disabled { background: rgba(255,87,34,0.2); color: #ff5722; }
+        .drag-handle {
+            position: absolute; top: 12px; left: 12px;
+            color: rgba(255,255,255,0.3); cursor: grab; font-size: 14px;
+        }
+        .sort-order {
+            position: absolute; bottom: 12px; right: 12px;
+            font-size: 11px; color: rgba(255,255,255,0.3);
+        }
+        .layui-layer { background: #1a1a3e !important; border: 1px solid rgba(255,255,255,0.15) !important; border-radius: 12px !important; }
+        .layui-layer-title { background: linear-gradient(135deg, #667eea, #764ba2) !important; color: #fff !important; border-radius: 12px 12px 0 0 !important; }
+        .layui-layer-content { color: #fff !important; }
+        .layui-form-label { color: rgba(255,255,255,0.7) !important; }
+        .layui-input, .layui-textarea { background: rgba(255,255,255,0.08) !important; border-color: rgba(255,255,255,0.15) !important; color: #fff !important; }
+        .layui-form-select dl { background: #1a1a3e !important; }
+        .layui-form-select dl dd { color: #fff !important; }
+        .layui-form-select dl dd:hover { background: rgba(102,126,234,0.2) !important; }
+        .layui-form-select dl dd.layui-this { background: rgba(102,126,234,0.3) !important; }
+        .empty-state { text-align: center; padding: 60px 20px; color: rgba(255,255,255,0.4); }
+        .empty-state i { font-size: 48px; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div class="container">
+    <div class="toolbar">
+        <div class="search-box">
+            <input type="text" id="keyword" placeholder="搜索助手名称/编码" class="layui-input">
+            <button class="layui-btn btn-search" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
+            <button class="layui-btn layui-btn-primary" id="btn-reset" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);"><i class="fas fa-redo"></i> 重置</button>
+        </div>
+        <div>
+            <button class="layui-btn btn-stats" id="btn-stats"><i class="fas fa-chart-bar"></i> 调用统计</button>
+            <button class="layui-btn btn-add" id="btn-add"><i class="fas fa-plus"></i> 新增助手</button>
+        </div>
+    </div>
+
+    <div class="card-grid" id="card-grid"></div>
+</div>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['layer', 'jquery', 'form'], function(){
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var form = layui.form;
+
+    var currentPage = 1;
+    var totalCount = 0;
+    var models = [];
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    function loadModels() {
+        $.ajax({
+            url: '/admin/api/model?action=list',
+            type: 'GET',
+            data: { page: 1, limit: 100 },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    models = res.data;
+                }
+            }
+        });
+    }
+
+    function loadData(page) {
+        var keyword = $('#keyword').val();
+        $.ajax({
+            url: '/admin/api/assistant',
+            type: 'GET',
+            data: { page: page, limit: 20, keyword: keyword },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    totalCount = res.count;
+                    renderCards(res.data);
+                }
+            }
+        });
+    }
+
+    function renderCards(dataList) {
+        var html = '';
+        if(dataList.length === 0){
+            html = '<div class="empty-state" style="grid-column: 1/-1;"><i class="fas fa-robot"></i><p>暂无助手配置，点击"新增助手"开始创建</p></div>';
+        } else {
+            dataList.forEach(function(d){
+                var statusClass = d.is_enabled ? 'status-enabled' : 'status-disabled';
+                var statusText = d.is_enabled ? '已启用' : '已禁用';
+                var modelName = d.model_name || '未绑定';
+                html += '<div class="assistant-card" data-id="' + d.id + '" draggable="true">' +
+                    '<div class="drag-handle"><i class="fas fa-grip-vertical"></i></div>' +
+                    '<span class="status-badge ' + statusClass + '">' + statusText + '</span>' +
+                    '<div class="card-header">' +
+                        '<div class="card-icon"><i class="' + escapeHtml(d.icon) + '"></i></div>' +
+                        '<div><div class="card-title">' + escapeHtml(d.assistant_name) + '</div>' +
+                        '<div class="card-code">' + escapeHtml(d.assistant_code) + '</div></div>' +
+                    '</div>' +
+                    '<div class="card-body">' +
+                        '<div class="card-prompt">' + escapeHtml(d.prompt_template) + '</div>' +
+                    '</div>' +
+                    '<div class="card-footer">' +
+                        '<span class="card-model"><i class="fas fa-brain"></i> ' + escapeHtml(modelName) + '</span>' +
+                        '<div class="card-actions">' +
+                            '<button class="layui-btn layui-btn-xs" style="background: rgba(102,126,234,0.2); border: 1px solid rgba(102,126,234,0.3); color: #667eea;" onclick="editAssistant(' + d.id + ')"><i class="fas fa-edit"></i></button>' +
+                            '<button class="layui-btn layui-btn-danger layui-btn-xs" onclick="deleteAssistant(' + d.id + ')"><i class="fas fa-trash"></i></button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<span class="sort-order">排序: ' + d.sort_order + '</span>' +
+                '</div>';
+            });
+        }
+        $('#card-grid').html(html);
+        initDragSort();
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function initDragSort() {
+        var grid = document.getElementById('card-grid');
+        var draggedCard = null;
+
+        grid.addEventListener('dragstart', function(e){
+            var card = e.target.closest('.assistant-card');
+            if(card){
+                draggedCard = card;
+                card.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+            }
+        });
+
+        grid.addEventListener('dragover', function(e){
+            e.preventDefault();
+            var card = e.target.closest('.assistant-card');
+            if(card && card !== draggedCard){
+                var rect = card.getBoundingClientRect();
+                var midY = rect.top + rect.height / 2;
+                if(e.clientY < midY){
+                    grid.insertBefore(draggedCard, card);
+                } else {
+                    grid.insertBefore(draggedCard, card.nextSibling);
+                }
+            }
+        });
+
+        grid.addEventListener('dragend', function(){
+            if(draggedCard){
+                draggedCard.classList.remove('dragging');
+                var ids = [];
+                $('#card-grid .assistant-card').each(function(){
+                    ids.push(parseInt($(this).data('id')));
+                });
+                $.ajax({
+                    url: '/admin/api/assistant?action=sort',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ ids: ids }),
+                    dataType: 'json',
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg('排序已更新', {icon: 1});
+                        }
+                    }
+                });
+                draggedCard = null;
+            }
+        });
+    }
+
+    window.editAssistant = function(assistantId) {
+        $.ajax({
+            url: '/admin/api/assistant',
+            type: 'GET',
+            data: { page: 1, limit: 1 },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0 && res.data.length > 0){
+                    var d = res.data[0];
+                    showForm(d);
+                }
+            }
+        });
+
+        $.ajax({
+            url: '/admin/api/assistant',
+            type: 'GET',
+            data: { action: 'detail', id: assistantId },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    showForm(res.data);
+                }
+            }
+        });
+    };
+
+    function showForm(data) {
+        var isEdit = data && data.id;
+        var modelOptions = '<option value="0">不绑定模型</option>';
+        models.forEach(function(m){
+            var selected = (data && data.model_id == m.id) ? 'selected' : '';
+            modelOptions += '<option value="' + m.id + '" ' + selected + '>' + escapeHtml(m.model_name) + ' (' + escapeHtml(m.model_code) + ')</option>';
+        });
+
+        var content = '<div style="max-height: 450px; overflow-y: auto; padding-right: 10px;">' +
+            '<form class="layui-form" style="padding: 10px;" lay-filter="assistant-form">' +
+            '<input type="hidden" name="id" value="' + (data ? data.id : '') + '">' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">助手名称</label>' +
+                '<div class="layui-input-block"><input type="text" name="assistant_name" value="' + escapeHtml(data ? data.assistant_name : '') + '" placeholder="请输入助手名称" class="layui-input" lay-verify="required"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">助手编码</label>' +
+                '<div class="layui-input-block"><input type="text" name="assistant_code" value="' + escapeHtml(data ? data.assistant_code : '') + '" placeholder="英文编码，如 data_assistant" class="layui-input" lay-verify="required"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">图标</label>' +
+                '<div class="layui-input-block"><input type="text" name="icon" value="' + escapeHtml(data ? data.icon : 'fas fa-robot') + '" placeholder="FontAwesome 图标类名" class="layui-input"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">Prompt模板</label>' +
+                '<div class="layui-input-block"><textarea name="prompt_template" placeholder="助手的系统提示词" class="layui-textarea" rows="3">' + escapeHtml(data ? data.prompt_template : '') + '</textarea></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">绑定模型</label>' +
+                '<div class="layui-input-block"><select name="model_id">' + modelOptions + '</select></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">API Key</label>' +
+                '<div class="layui-input-block"><input type="text" name="api_key" value="' + escapeHtml(data ? data.api_key : '') + '" placeholder="第三方API密钥（可选）" class="layui-input"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">API URL</label>' +
+                '<div class="layui-input-block"><input type="text" name="api_url" value="' + escapeHtml(data ? data.api_url : '') + '" placeholder="第三方API地址（可选）" class="layui-input"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">描述</label>' +
+                '<div class="layui-input-block"><input type="text" name="description" value="' + escapeHtml(data ? data.description : '') + '" placeholder="助手描述" class="layui-input"></div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<label class="layui-form-label">状态</label>' +
+                '<div class="layui-input-block">' +
+                    '<input type="radio" name="is_enabled" value="1" title="启用" ' + (data && data.is_enabled == 0 ? '' : 'checked') + '>' +
+                    '<input type="radio" name="is_enabled" value="0" title="禁用" ' + (data && data.is_enabled == 0 ? 'checked' : '') + '>' +
+                '</div>' +
+            '</div>' +
+            '<div class="layui-form-item">' +
+                '<div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submit-form">提交</button>' +
+                    '<button type="button" class="layui-btn layui-btn-primary" id="btn-cancel">取消</button>' +
+                '</div>' +
+            '</div>' +
+        '</form></div>';
+
+        layer.open({
+            type: 1,
+            title: isEdit ? '编辑助手' : '新增助手',
+            area: ['500px', '520px'],
+            content: content,
+            scrollbar: false,
+            success: function(layero, index){
+                form.render();
+                form.on('submit(submit-form)', function(formData){
+                    var loadIndex = layer.load(1);
+                    $.ajax({
+                        url: '/admin/api/assistant',
+                        type: 'POST',
+                        data: formData.field,
+                        dataType: 'json',
+                        success: function(res){
+                            layer.close(loadIndex);
+                            if(res.code === 0){
+                                layer.msg(res.msg, {icon: 1});
+                                layer.close(index);
+                                loadData(currentPage);
+                            } else {
+                                layer.msg(res.msg, {icon: 2});
+                            }
+                        }
+                    });
+                    return false;
+                });
+                layero.find('#btn-cancel').on('click', function(){
+                    layer.close(index);
+                });
+            }
+        });
+    }
+
+    window.deleteAssistant = function(assistantId) {
+        layer.confirm('确定要删除该助手吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/assistant',
+                type: 'DELETE',
+                contentType: 'application/json',
+                data: JSON.stringify({ ids: [assistantId] }),
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadData(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                }
+            });
+            layer.close(index);
+        });
+    };
+
+    $('#btn-add').click(function(){ showForm(null); });
+    $('#btn-search').click(function(){ currentPage = 1; loadData(1); });
+    $('#btn-reset').click(function(){ $('#keyword').val(''); currentPage = 1; loadData(1); });
+    $('#btn-stats').click(function(){ window.location.href = '/admin/agent/usage'; });
+
+    loadModels();
+    loadData(1);
+});
+</script>
+</body>
+</html>

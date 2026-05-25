@@ -15,7 +15,10 @@ class BaseHandler(tornado.web.RequestHandler):
     # - 如果返回None 则 @tornado.web.authenticated 触发跳转到指定的路由URL：login_url
     def get_current_user(self):
         # 返回当前登录用户的字符串 或 None
+        # 先检查前台 cookie，再检查后台 cookie
         username = self.get_secure_cookie("username")
+        if not username:
+            username = self.get_secure_cookie("admin_username")
         if not username:
             return None
         return username.decode('utf-8')
