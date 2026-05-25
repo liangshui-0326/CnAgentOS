@@ -23,6 +23,7 @@ from app.controllers.admin_permission import AdminPermissionAssignHandler, Admin
 from app.controllers.admin_model import AdminModelListHandler, AdminModelApiHandler, AdminModelTestStreamHandler
 from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler
 from app.controllers.admin_assistant import AdminAssistantConfigHandler, AdminAssistantApiHandler, AdminAssistantUsageHandler
+from app.controllers.dashboard import DashboardHandler, DashboardStatsApiHandler, DashboardComponentHandler, DashboardComponentApiHandler
 #引入db-model层
 from app.models.db import init_db
 
@@ -108,6 +109,8 @@ def make_app():
         (r"/admin/watch/data", AdminWatchDataHandler),
         (r"/admin/agent/config", AdminAssistantConfigHandler),
         (r"/admin/agent/usage", AdminAssistantUsageHandler),
+        (r"/dashboard", DashboardHandler),
+        (r"/admin/screen/component", DashboardComponentHandler),
         # 后台API路由
         (r"/admin/api/user", AdminUserApiHandler),
         (r"/admin/api/function", AdminFunctionApiHandler),
@@ -121,6 +124,8 @@ def make_app():
         (r"/admin/api/watch/collect", AdminWatchCollectApiHandler),
         (r"/admin/api/watch/data", AdminWatchDataApiHandler),
         (r"/admin/api/assistant", AdminAssistantApiHandler),
+        (r"/dashboard/api/stats", DashboardStatsApiHandler),
+        (r"/dashboard/api/component", DashboardComponentApiHandler),
     ], **settings)
     
 if __name__=="__main__":

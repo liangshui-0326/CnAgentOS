@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>组件管理</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <style>
+        body { background: #0a0e27; color: #fff; padding: 20px; }
+        .toolbar { margin-bottom: 20px; display: flex; gap: 10px; }
+        .component-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+        }
+        .component-card {
+            background: rgba(20,30,80,0.6);
+            border: 1px solid rgba(100,150,255,0.2);
+            border-radius: 10px;
+            padding: 15px;
+            position: relative;
+        }
+        .component-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .component-card .card-header h4 {
+            font-size: 16px;
+            color: #667eea;
+        }
+        .component-card .card-body {
+            font-size: 13px;
+            color: #8892b0;
+        }
+        .component-card .card-body p { margin: 5px 0; }
+        .component-card .card-actions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+        .status-enabled { background: rgba(76,175,80,0.2); color: #4caf50; }
+        .status-disabled { background: rgba(244,67,54,0.2); color: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="layui-btn layui-btn-normal" onclick="showAddModal()">
+            <i class="layui-icon layui-icon-addition"></i> 新增组件
+        </button>
+        <button class="layui-btn layui-btn-warm" onclick="loadComponents()">
+            <i class="layui-icon layui-icon-refresh"></i> 刷新
+        </button>
+    </div>
+    <div class="component-grid" id="component-list"></div>
+
+    <script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+    <script>
+        layui.use(['layer', 'form'], function() {
+            var layer = layui.layer;
+            var form = layui.form;
+            window.layer = layer;
+            window.form = form;
+
+            window.loadComponents = function() {
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', '/dashboard/api/component?action=list', true);
+                xhr.onload = function() {
+                    var res = JSON.parse(xhr.responseText);
+                    if (res.code === 0) {
+                        renderComponents(res.data);
+                    }
+                };
+                xhr.send();
+            };
+
+            function renderComponents(data) {
+                var html = '';
+                data.forEach(function(item) {
+                    html += '<div class="component-card">' +
+                        '<div class="card-actions">' +
+                        '<button class="layui-btn layui-btn-xs" onclick="showEditModal(' + item.id + ')"><i class="layui-icon layui-icon-edit"></i></button>' +
+                        '<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteComponent(' + item.id + ')"><i class="layui-icon layui-icon-delete"></i></button>' +
+                        '</div>' +
+                        '<div class="card-header"><h4>' + item.name + '</h4>' +
+                        '<span class="status-badge ' + (item.is_enabled ? 'status-enabled' : 'status-disabled') + '">' +
+                        (item.is_enabled ? '已启用' : '已禁用') + '</span></div>' +
+                        '<div class="card-body">' +
+                        '<p>类型: ' + item.type + '</p>' +
+                        '<p>颜色: <span style="display:inline-block;width:12px;height:12px;background:' + item.color + ';border-radius:50%;vertical-align:middle;"></span> ' + item.color + '</p>' +
+                        '<p>刷新间隔: ' + item.refresh_interval + '秒</p>' +
+                        '<p>排序: ' + item.sort_order + '</p>' +
+                        '</div></div>';
+                });
+                document.getElementById('component-list').innerHTML = html || '<p style="color:#8892b0;text-align:center;padding:50px;">暂无组件，点击"新增组件"添加</p>';
+            }
+
+            window.showAddModal = function() {
+                showComponentModal(0);
+            };
+
+            window.showEditModal = function(id) {
+                showComponentModal(id);
+            };
+
+            function showComponentModal(id) {
+                var isEdit = id > 0;
+                var content = '<form class="layui-form" style="padding:20px;" lay-filter="component-form">' +
+                    '<input type="hidden" name="id" value="' + id + '">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">名称</label>' +
+                    '<div class="layui-input-block"><input type="text" name="name" required lay-verify="required" placeholder="请输入组件名称" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">类型</label>' +
+                    '<div class="layui-input-block"><select name="type" lay-verify="required">' +
+                    '<option value="line">折线图</option><option value="bar">柱状图</option>' +
+                    '<option value="pie">饼图</option><option value="gauge">仪表盘</option>' +
+                    '</select></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">颜色</label>' +
+                    '<div class="layui-input-block"><input type="color" name="color" value="#667eea" class="layui-input" style="height:38px;"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">刷新间隔</label>' +
+                    '<div class="layui-input-block"><input type="number" name="refresh_interval" value="30" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">排序</label>' +
+                    '<div class="layui-input-block"><input type="number" name="sort_order" value="0" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">状态</label>' +
+                    '<div class="layui-input-block"><input type="checkbox" name="is_enabled" value="1" checked lay-skin="switch" lay-text="启用|禁用"></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn layui-btn-normal" lay-submit lay-filter="submit-component">保存</button>' +
+                    '<button type="button" class="layui-btn layui-btn-primary" id="btn-cancel">取消</button>' +
+                    '</div></div></form>';
+
+                var index = layer.open({
+                    type: 1,
+                    title: isEdit ? '编辑组件' : '新增组件',
+                    area: ['500px', '520px'],
+                    content: content,
+                    success: function(layero, idx) {
+                        form.render();
+                        if (isEdit) {
+                            var xhr = new XMLHttpRequest();
+                            xhr.open('GET', '/dashboard/api/component?action=detail&id=' + id, true);
+                            xhr.onload = function() {
+                                var res = JSON.parse(xhr.responseText);
+                                if (res.code === 0 && res.data) {
+                                    form.val('component-form', res.data);
+                                }
+                            };
+                            xhr.send();
+                        }
+                        form.on('submit(submit-component)', function(formData) {
+                            var fd = new FormData();
+                            fd.append('action', 'save');
+                            for (var key in formData.field) {
+                                fd.append(key, formData.field[key]);
+                            }
+                            var xhr = new XMLHttpRequest();
+                            xhr.open('POST', '/dashboard/api/component', true);
+                            xhr.onload = function() {
+                                var res = JSON.parse(xhr.responseText);
+                                if (res.code === 0) {
+                                    layer.msg('保存成功', { icon: 1 });
+                                    layer.close(idx);
+                                    loadComponents();
+                                } else {
+                                    layer.msg(res.msg, { icon: 2 });
+                                }
+                            };
+                            xhr.send(fd);
+                            return false;
+                        });
+                        layero.find('#btn-cancel').on('click', function() { layer.close(idx); });
+                    }
+                });
+            }
+
+            window.deleteComponent = function(id) {
+                layer.confirm('确定要删除该组件吗？', { icon: 3 }, function(idx) {
+                    var fd = new FormData();
+                    fd.append('action', 'delete');
+                    fd.append('id', id);
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/dashboard/api/component', true);
+                    xhr.onload = function() {
+                        var res = JSON.parse(xhr.responseText);
+                        if (res.code === 0) {
+                            layer.msg('删除成功', { icon: 1 });
+                            loadComponents();
+                        } else {
+                            layer.msg(res.msg, { icon: 2 });
+                        }
+                    };
+                    xhr.send(fd);
+                    layer.close(idx);
+                });
+            };
+
+            loadComponents();
+        });
+    </script>
+</body>
+</html>

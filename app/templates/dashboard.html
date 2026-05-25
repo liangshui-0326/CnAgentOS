@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('bootstrap/bootstrap-5.3.8-dist/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0e27;
+            color: #fff;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        .dashboard-header {
+            height: 60px;
+            background: linear-gradient(90deg, rgba(10,14,39,0.9) 0%, rgba(20,30,80,0.9) 100%);
+            border-bottom: 1px solid rgba(100,150,255,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 30px;
+        }
+        .dashboard-header h1 {
+            font-size: 24px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .header-time { color: #8892b0; font-size: 14px; }
+        .btn-3d-preview {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            color: #fff;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-3d-preview:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(102,126,234,0.5); }
+        .dashboard-content {
+            height: calc(100vh - 60px);
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .chart-card {
+            background: rgba(20,30,80,0.6);
+            border: 1px solid rgba(100,150,255,0.2);
+            border-radius: 12px;
+            padding: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+        .chart-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #667eea, #764ba2, #667eea);
+        }
+        .chart-card .card-title {
+            font-size: 14px;
+            color: #8892b0;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chart-card .card-title i { margin-right: 8px; color: #667eea; }
+        .chart-container { width: 100%; height: calc(100% - 40px); }
+        .chart-card.span-2 { grid-column: span 2; }
+        .chart-card.span-3 { grid-column: span 3; }
+        .export-btn {
+            background: none;
+            border: 1px solid rgba(100,150,255,0.3);
+            color: #8892b0;
+            padding: 2px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .export-btn:hover { border-color: #667eea; color: #667eea; }
+        #three-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        #three-modal.show { display: flex; }
+        .three-container {
+            width: 80vw;
+            height: 80vh;
+            position: relative;
+        }
+        .three-close {
+            position: absolute;
+            top: 10px; right: 10px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: #fff;
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            z-index: 10;
+        }
+        @media (max-width: 1200px) {
+            .dashboard-content {
+                grid-template-columns: repeat(2, 1fr);
+                grid-template-rows: auto;
+            }
+            .chart-card.span-2, .chart-card.span-3 { grid-column: span 2; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-header">
+        <h1><i class="fas fa-chart-line"></i> 数智大屏</h1>
+        <div class="header-right">
+            <span class="header-time" id="header-time"></span>
+            <button class="btn-3d-preview" onclick="show3DPreview()">
+                <i class="fas fa-cube"></i> 3D预览
+            </button>
+            <a href="/admin" class="btn-3d-preview" style="background: rgba(255,255,255,0.1);">
+                <i class="fas fa-arrow-left"></i> 返回后台
+            </a>
+        </div>
+    </div>
+
+    <div class="dashboard-content">
+        <div class="chart-card span-2">
+            <div class="card-title">
+                <span><i class="fas fa-users"></i> 近7天用户访问量趋势</span>
+                <div>
+                    <button class="export-btn" onclick="exportChart('user-trend', 'png')">PNG</button>
+                    <button class="export-btn" onclick="exportChart('user-trend', 'csv')">CSV</button>
+                </div>
+            </div>
+            <div id="user-trend" class="chart-container"></div>
+        </div>
+        <div class="chart-card span-2">
+            <div class="card-title">
+                <span><i class="fas fa-coins"></i> 模型Token消耗排行榜</span>
+                <div>
+                    <button class="export-btn" onclick="exportChart('token-rank', 'png')">PNG</button>
+                    <button class="export-btn" onclick="exportChart('token-rank', 'csv')">CSV</button>
+                </div>
+            </div>
+            <div id="token-rank" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="card-title">
+                <span><i class="fas fa-chart-pie"></i> 数据来源分布</span>
+                <div>
+                    <button class="export-btn" onclick="exportChart('source-dist', 'png')">PNG</button>
+                </div>
+            </div>
+            <div id="source-dist" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="card-title">
+                <span><i class="fas fa-tachometer-alt"></i> 今日采集数量</span>
+            </div>
+            <div id="today-collect" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div id="three-modal">
+        <div class="three-container">
+            <button class="three-close" onclick="close3DPreview()">&times;</button>
+            <div id="three-canvas" style="width:100%;height:100%;"></div>
+        </div>
+    </div>
+
+    <script src="{{ static_url('bootstrap/bootstrap-5.3.8-dist/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ static_url('echarts/echarts.min.js') }}"></script>
+    <script src="{{ static_url('three/three.min.js') }}"></script>
+    <script>
+        var charts = {};
+        var chartData = {};
+
+        function updateTime() {
+            var now = new Date();
+            document.getElementById('header-time').textContent = now.toLocaleString('zh-CN');
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function initCharts() {
+            charts['user-trend'] = echarts.init(document.getElementById('user-trend'));
+            charts['token-rank'] = echarts.init(document.getElementById('token-rank'));
+            charts['source-dist'] = echarts.init(document.getElementById('source-dist'));
+            charts['today-collect'] = echarts.init(document.getElementById('today-collect'));
+        }
+
+        function loadUserTrend() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/dashboard/api/stats?action=user_trend', true);
+            xhr.onload = function() {
+                var res = JSON.parse(xhr.responseText);
+                if (res.code === 0) {
+                    chartData['user-trend'] = res.data;
+                    var dates = res.data.map(function(d) { return d.date.substring(5); });
+                    var counts = res.data.map(function(d) { return d.count; });
+                    charts['user-trend'].setOption({
+                        tooltip: { trigger: 'axis' },
+                        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#8892b0' } } },
+                        yAxis: { type: 'value', axisLine: { lineStyle: { color: '#8892b0' } }, splitLine: { lineStyle: { color: 'rgba(100,150,255,0.1)' } } },
+                        series: [{
+                            data: counts,
+                            type: 'line',
+                            smooth: true,
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(102,126,234,0.5)' },
+                                    { offset: 1, color: 'rgba(102,126,234,0.05)' }
+                                ])
+                            },
+                            lineStyle: { color: '#667eea', width: 3 },
+                            itemStyle: { color: '#667eea' }
+                        }]
+                    });
+                }
+            };
+            xhr.send();
+        }
+
+        function loadTokenRank() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/dashboard/api/stats?action=token_rank', true);
+            xhr.onload = function() {
+                var res = JSON.parse(xhr.responseText);
+                if (res.code === 0) {
+                    chartData['token-rank'] = res.data;
+                    var names = res.data.map(function(d) { return d.model_name; });
+                    var tokens = res.data.map(function(d) { return d.total_tokens; });
+                    charts['token-rank'].setOption({
+                        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                        xAxis: { type: 'value', axisLine: { lineStyle: { color: '#8892b0' } }, splitLine: { lineStyle: { color: 'rgba(100,150,255,0.1)' } } },
+                        yAxis: { type: 'category', data: names, axisLine: { lineStyle: { color: '#8892b0' } } },
+                        series: [{
+                            data: tokens,
+                            type: 'bar',
+                            itemStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                                    { offset: 0, color: '#667eea' },
+                                    { offset: 1, color: '#764ba2' }
+                                ])
+                            }
+                        }]
+                    });
+                }
+            };
+            xhr.send();
+        }
+
+        function loadSourceDist() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/dashboard/api/stats?action=source_dist', true);
+            xhr.onload = function() {
+                var res = JSON.parse(xhr.responseText);
+                if (res.code === 0) {
+                    chartData['source-dist'] = res.data;
+                    var data = res.data.map(function(d) { return { name: d.name, value: d.value }; });
+                    charts['source-dist'].setOption({
+                        tooltip: { trigger: 'item' },
+                        series: [{
+                            type: 'pie',
+                            radius: ['40%', '70%'],
+                            avoidLabelOverlap: false,
+                            itemStyle: { borderRadius: 10, borderColor: '#0a0e27', borderWidth: 2 },
+                            label: { show: true, color: '#8892b0' },
+                            data: data.length > 0 ? data : [{ name: '暂无数据', value: 1 }],
+                            color: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe']
+                        }]
+                    });
+                }
+            };
+            xhr.send();
+        }
+
+        function loadTodayCollect() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/dashboard/api/stats?action=today_collect', true);
+            xhr.onload = function() {
+                var res = JSON.parse(xhr.responseText);
+                if (res.code === 0) {
+                    var count = res.data.count || 0;
+                    charts['today-collect'].setOption({
+                        series: [{
+                            type: 'gauge',
+                            startAngle: 180,
+                            endAngle: 0,
+                            min: 0,
+                            max: Math.max(count * 2, 100),
+                            splitNumber: 5,
+                            itemStyle: { color: '#667eea' },
+                            progress: { show: true, width: 18 },
+                            axisLine: { lineStyle: { width: 18, color: [[1, 'rgba(100,150,255,0.1)']] } },
+                            axisTick: { show: false },
+                            splitLine: { show: false },
+                            axisLabel: { show: false },
+                            pointer: { show: false },
+                            anchor: { show: false },
+                            title: { show: false },
+                            detail: {
+                                valueAnimation: true,
+                                fontSize: 36,
+                                color: '#fff',
+                                offsetCenter: [0, '0%'],
+                                formatter: '{value}'
+                            },
+                            data: [{ value: count }]
+                        }]
+                    });
+                }
+            };
+            xhr.send();
+        }
+
+        function exportChart(chartId, format) {
+            if (format === 'png') {
+                var url = charts[chartId].getDataURL({ type: 'png', pixelRatio: 2 });
+                var a = document.createElement('a');
+                a.download = chartId + '.png';
+                a.href = url;
+                a.click();
+            } else if (format === 'csv') {
+                var data = chartData[chartId];
+                if (!data || data.length === 0) return;
+                var csv = Object.keys(data[0]).join(',') + '\n';
+                data.forEach(function(row) {
+                    csv += Object.values(row).join(',') + '\n';
+                });
+                var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+                var a = document.createElement('a');
+                a.download = chartId + '.csv';
+                a.href = URL.createObjectURL(blob);
+                a.click();
+            }
+        }
+
+        var scene, camera, renderer, earth;
+        function init3D() {
+            var container = document.getElementById('three-canvas');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 2.5;
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            var geometry = new THREE.SphereGeometry(1, 64, 64);
+            var material = new THREE.MeshPhongMaterial({
+                color: 0x667eea,
+                emissive: 0x112244,
+                specular: 0x667eea,
+                shininess: 50,
+                wireframe: true
+            });
+            earth = new THREE.Mesh(geometry, material);
+            scene.add(earth);
+
+            var ambientLight = new THREE.AmbientLight(0x404040);
+            scene.add(ambientLight);
+            var directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(5, 3, 5);
+            scene.add(directionalLight);
+
+            var particlesGeometry = new THREE.BufferGeometry();
+            var particlesCount = 500;
+            var posArray = new Float32Array(particlesCount * 3);
+            for (var i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 10;
+            }
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            var particlesMaterial = new THREE.PointsMaterial({ size: 0.02, color: 0x667eea });
+            var particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (earth) {
+                earth.rotation.y += 0.005;
+                earth.rotation.x += 0.002;
+            }
+            renderer.render(scene, camera);
+        }
+
+        function show3DPreview() {
+            document.getElementById('three-modal').classList.add('show');
+            if (!renderer) {
+                setTimeout(init3D, 100);
+            }
+        }
+
+        function close3DPreview() {
+            document.getElementById('three-modal').classList.remove('show');
+        }
+
+        window.addEventListener('resize', function() {
+            for (var key in charts) {
+                charts[key].resize();
+            }
+        });
+
+        window.addEventListener('load', function() {
+            initCharts();
+            loadUserTrend();
+            loadTokenRank();
+            loadSourceDist();
+            loadTodayCollect();
+            setInterval(loadTodayCollect, 30000);
+        });
+    </script>
+</body>
+</html>

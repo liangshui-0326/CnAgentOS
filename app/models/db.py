@@ -176,6 +176,20 @@ def init_db():
 				)
 			"""
 			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS dashboard_components(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL,
+				type TEXT NOT NULL,
+				color TEXT NOT NULL DEFAULT '#667eea',
+				refresh_interval INTEGER NOT NULL DEFAULT 30,
+				sort_order INTEGER NOT NULL DEFAULT 0,
+				is_enabled INTEGER NOT NULL DEFAULT 1,
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
 		
 		# 初始化默认超级管理员角色
 		cursor = conn.execute("SELECT COUNT(*) as cnt FROM roles WHERE role_name='超级管理员'")
@@ -209,7 +223,10 @@ def init_db():
 				("瞭望采集", "watch_collect", 18, "/admin/watch/collect", "", 2, 1, "瞭望采集控制台"),
 				("数据仓库", "watch_data", 18, "/admin/watch/data", "", 3, 1, "采集数据仓库"),
 				("数字员工", "agent_manage", 0, "", "fas fa-user-astronaut", 9, 1, "数字员工管理模块"),
-				("助手配置", "agent_config", 24, "/admin/agent/config", "", 1, 1, "助手配置管理"),
+			("助手配置", "agent_config", 24, "/admin/agent/config", "", 1, 1, "助手配置管理"),
+			("数智大屏", "screen_manage", 0, "", "fas fa-tv", 10, 1, "数智大屏管理模块"),
+			("大屏主页", "screen_dashboard", 30, "/dashboard", "", 1, 1, "数智大屏主页"),
+			("组件管理", "screen_component", 30, "/admin/screen/component", "", 2, 1, "大屏组件管理"),
 			]
 			for func_name, func_code, parent_id, menu_url, icon, sort_order, is_enabled, desc in default_functions:
 				conn.execute(
