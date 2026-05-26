@@ -132,13 +132,63 @@ def init_db():
 				id integer PRIMARY KEY AUTOINCREMENT,
 				source_id INTEGER NOT NULL,
 				source_name TEXT DEFAULT '',
+				source_type TEXT DEFAULT 'news',
 				title TEXT NOT NULL,
 				url TEXT DEFAULT '',
 				author TEXT DEFAULT '',
 				publish_time TEXT DEFAULT '',
 				content TEXT DEFAULT '',
 				summary TEXT DEFAULT '',
+				is_deep_processed INTEGER NOT NULL DEFAULT 0,
 				collected_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS deep_analysis(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				data_id INTEGER NOT NULL,
+				summary TEXT DEFAULT '',
+				sentiment TEXT DEFAULT '',
+				keywords TEXT DEFAULT '',
+				model_id INTEGER NOT NULL DEFAULT 0,
+				prompt_tokens INTEGER NOT NULL DEFAULT 0,
+				completion_tokens INTEGER NOT NULL DEFAULT 0,
+				total_tokens INTEGER NOT NULL DEFAULT 0,
+				analyzed_at TEXT NOT NULL DEFAULT(datetime('now'))
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS crawl_log(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				source_id INTEGER NOT NULL,
+				source_name TEXT DEFAULT '',
+				keyword TEXT DEFAULT '',
+				start_time TEXT NOT NULL,
+				end_time TEXT DEFAULT '',
+				total_count INTEGER NOT NULL DEFAULT 0,
+				saved_count INTEGER NOT NULL DEFAULT 0,
+				error_msg TEXT DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'running'
+				)
+			"""
+			)
+		conn.execute(
+			"""
+			CREATE TABLE IF NOT EXISTS crawl_schedule(
+				id integer PRIMARY KEY AUTOINCREMENT,
+				source_id INTEGER NOT NULL,
+				keyword TEXT NOT NULL,
+				cron_expression TEXT NOT NULL,
+				pages INTEGER NOT NULL DEFAULT 1,
+				per_page INTEGER NOT NULL DEFAULT 10,
+				is_enabled INTEGER NOT NULL DEFAULT 1,
+				last_run TEXT DEFAULT '',
+				next_run TEXT DEFAULT '',
+				create_at TEXT NOT NULL DEFAULT(datetime('now'))
 				)
 			"""
 			)

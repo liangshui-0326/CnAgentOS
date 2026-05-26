@@ -172,7 +172,8 @@ class DashboardComponentApiHandler(BaseHandler):
         color = self.get_body_argument("color", "#667eea").strip()
         refresh_interval = int(self.get_body_argument("refresh_interval", 30))
         sort_order = int(self.get_body_argument("sort_order", 0))
-        is_enabled = int(self.get_body_argument("is_enabled", 1))
+        is_enabled = self.get_body_argument("is_enabled", "1")
+        is_enabled = 1 if is_enabled == "1" or is_enabled == "on" else 0
         
         if not name or not comp_type:
             return {"code": 1, "msg": "名称和类型不能为空"}

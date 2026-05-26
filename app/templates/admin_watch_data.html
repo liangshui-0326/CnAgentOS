@@ -41,7 +41,10 @@
             <button class="layui-btn" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
             <button class="layui-btn layui-btn-primary" id="btn-reset" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);"><i class="fas fa-redo"></i> 重置</button>
         </div>
-        <div>
+        <div style="display:flex;gap:10px;">
+            <button class="layui-btn btn-ai" id="btn-ai-analyze" style="display:none;"><i class="fas fa-magic"></i> AI深度采集</button>
+            <button class="layui-btn layui-btn-primary" id="btn-export-csv" style="background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.3); color: #4caf50;"><i class="fas fa-file-csv"></i> 导出CSV</button>
+            <button class="layui-btn layui-btn-primary" id="btn-export-json" style="background: rgba(33,150,243,0.2); border-color: rgba(33,150,243,0.3); color: #2196f3;"><i class="fas fa-file-code"></i> 导出JSON</button>
             <button class="layui-btn btn-batch-delete" id="btn-batch-delete" style="display:none;"><i class="fas fa-trash"></i> 批量删除</button>
         </div>
     </div>
@@ -55,8 +58,9 @@
                 <th>标题</th>
                 <th width="100">作者</th>
                 <th width="150">发布时间</th>
+                <th width="80">AI分析</th>
                 <th width="150">采集时间</th>
-                <th width="120">操作</th>
+                <th width="150">操作</th>
             </tr>
         </thead>
         <tbody id="table-body"></tbody>
@@ -135,9 +139,12 @@ layui.use(['layer', 'jquery', 'laypage'], function(){
     function renderTable(dataList) {
         var html = '';
         if(dataList.length === 0){
-            html = '<tr><td colspan="8" style="text-align:center; color: rgba(255,255,255,0.4); padding: 40px;">暂无采集数据</td></tr>';
+            html = '<tr><td colspan="9" style="text-align:center; color: rgba(255,255,255,0.4); padding: 40px;">暂无采集数据</td></tr>';
         } else {
             dataList.forEach(function(d){
+                var aiBadge = d.is_deep_processed ? 
+                    '<span style="display:inline-block;padding:2px 8px;background:rgba(76,175,80,0.2);border-radius:4px;font-size:12px;color:#4caf50;cursor:pointer;" onclick="viewAnalysis(' + d.id + ')">已分析</span>' :
+                    '<span style="display:inline-block;padding:2px 8px;background:rgba(255,255,255,0.1);border-radius:4px;font-size:12px;color:rgba(255,255,255,0.4);">未分析</span>';
                 html += '<tr>' +
                     '<td><input type="checkbox" class="row-check" value="' + d.id + '"></td>' +
                     '<td>' + d.id + '</td>' +
@@ -145,9 +152,9 @@ layui.use(['layer', 'jquery', 'laypage'], function(){
                     '<td class="title-cell" title="' + escapeHtml(d.title) + '">' + escapeHtml(d.title) + '</td>' +
                     '<td>' + escapeHtml(d.author || '-') + '</td>' +
                     '<td>' + escapeHtml(d.publish_time || '-') + '</td>' +
+                    '<td>' + aiBadge + '</td>' +
                     '<td>' + d.collected_at + '</td>' +
                     '<td>' +
-                        '<button class="layui-btn layui-btn-xs" style="background: rgba(240,147,251,0.2); border: 1px solid rgba(240,147,251,0.3); color: #f093fb;" onclick="aiDeepCollect(' + d.id + ')"><i class="fas fa-magic"></i> AI</button> ' +
                         '<button class="layui-btn layui-btn-danger layui-btn-xs" onclick="deleteData(' + d.id + ')"><i class="fas fa-trash"></i></button>' +
                     '</td>' +
                 '</tr>';
@@ -183,6 +190,7 @@ layui.use(['layer', 'jquery', 'laypage'], function(){
             selectedIds.push($(this).val());
         });
         $('#btn-batch-delete').toggle(selectedIds.length > 0);
+        $('#btn-ai-analyze').toggle(selectedIds.length > 0);
     }
 
     $('#check-all').change(function(){
@@ -218,9 +226,82 @@ layui.use(['layer', 'jquery', 'laypage'], function(){
         });
     };
 
-    window.aiDeepCollect = function(dataId) {
-        layer.msg('AI深度采集功能将在后续任务中实现', {icon: 0});
+    window.viewAnalysis = function(dataId) {
+        var loadIndex = layer.load(1);
+        $.ajax({
+            url: '/admin/api/watch/data?action=analysis&id=' + dataId,
+            type: 'GET',
+            dataType: 'json',
+            success: function(res){
+                layer.close(loadIndex);
+                if(res.code === 0 && res.data){
+                    var d = res.data;
+                    var keywords = d.keywords ? d.keywords.split(',').map(function(k){
+                        return '<span style="display:inline-block;padding:2px 8px;background:rgba(102,126,234,0.2);border-radius:4px;font-size:12px;color:#667eea;margin:2px;">' + escapeHtml(k) + '</span>';
+                    }).join('') : '-';
+                    var sentimentColor = d.sentiment === '正面' ? '#4caf50' : (d.sentiment === '负面' ? '#f44336' : '#ff9800');
+                    var content = '<div style="padding:20px;">' +
+                        '<div style="margin-bottom:15px;"><strong style="color:#667eea;">摘要：</strong><p style="margin:8px 0 0;color:rgba(255,255,255,0.8);line-height:1.6;">' + escapeHtml(d.summary || '-') + '</p></div>' +
+                        '<div style="margin-bottom:15px;"><strong style="color:#667eea;">情感倾向：</strong><span style="display:inline-block;padding:2px 12px;background:' + sentimentColor + '22;border-radius:4px;font-size:12px;color:' + sentimentColor + ';">' + escapeHtml(d.sentiment || '-') + '</span></div>' +
+                        '<div style="margin-bottom:15px;"><strong style="color:#667eea;">关键词：</strong><div style="margin-top:8px;">' + keywords + '</div></div>' +
+                        '<div style="font-size:12px;color:rgba(255,255,255,0.4);">分析时间：' + d.analyzed_at + ' | Token消耗：' + d.total_tokens + '</div>' +
+                        '</div>';
+                    layer.open({
+                        type: 1,
+                        title: 'AI深度分析结果',
+                        area: ['500px', '380px'],
+                        content: content,
+                        shadeClose: true
+                    });
+                } else {
+                    layer.msg('暂无分析数据', {icon: 0});
+                }
+            },
+            error: function(){
+                layer.close(loadIndex);
+                layer.msg('获取分析数据失败', {icon: 2});
+            }
+        });
     };
+
+    $('#btn-ai-analyze').click(function(){
+        if(selectedIds.length === 0) return;
+        layer.confirm('确定要对选中的 ' + selectedIds.length + ' 条数据进行AI深度分析吗？<br><span style="color:#f5576c;font-size:12px;">将调用模型引擎进行摘要/情感分析/关键词提取，会消耗Token</span>', {icon: 3}, function(index){
+            var loadIndex = layer.load(1, {shade: [0.5, '#000']});
+            $.ajax({
+                url: '/admin/api/watch/data?action=deep_analyze',
+                type: 'POST',
+                data: { ids: selectedIds.join(',') },
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1, time: 2000});
+                        loadData(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                },
+                error: function(){
+                    layer.close(loadIndex);
+                    layer.msg('分析请求失败', {icon: 2});
+                }
+            });
+            layer.close(index);
+        });
+    });
+
+    $('#btn-export-csv').click(function(){
+        var keyword = $('#keyword').val();
+        var sourceId = $('#source-filter').val();
+        window.location.href = '/admin/api/watch/data?action=export_csv&keyword=' + encodeURIComponent(keyword) + '&source_id=' + sourceId;
+    });
+
+    $('#btn-export-json').click(function(){
+        var keyword = $('#keyword').val();
+        var sourceId = $('#source-filter').val();
+        window.location.href = '/admin/api/watch/data?action=export_json&keyword=' + encodeURIComponent(keyword) + '&source_id=' + sourceId;
+    });
 
     $('#btn-search').click(function(){ currentPage = 1; loadData(1); });
     $('#btn-reset').click(function(){ $('#keyword').val(''); $('#source-filter').val('0'); currentPage = 1; loadData(1); });

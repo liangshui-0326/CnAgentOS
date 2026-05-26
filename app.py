@@ -21,11 +21,12 @@ from app.controllers.admin_function import AdminFunctionListHandler, AdminFuncti
 from app.controllers.admin_role import AdminRoleListHandler, AdminRoleApiHandler, AdminRoleOptionsHandler
 from app.controllers.admin_permission import AdminPermissionAssignHandler, AdminPermissionApiHandler
 from app.controllers.admin_model import AdminModelListHandler, AdminModelApiHandler, AdminModelTestStreamHandler
-from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler
+from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler, AdminCrawlLogHandler, AdminCrawlLogApiHandler, AdminCrawlScheduleHandler, AdminCrawlScheduleApiHandler
 from app.controllers.admin_assistant import AdminAssistantConfigHandler, AdminAssistantApiHandler, AdminAssistantUsageHandler
 from app.controllers.dashboard import DashboardHandler, DashboardStatsApiHandler, DashboardComponentHandler, DashboardComponentApiHandler
 #引入db-model层
 from app.models.db import init_db
+from app.models.crawl_scheduler import start_scheduler
 
 # class HealthHandler(tornado.web.RequestHandler):
 # 	def get(self):
@@ -107,6 +108,8 @@ def make_app():
         (r"/admin/watch/source", AdminWatchSourceHandler),
         (r"/admin/watch/collect", AdminWatchCollectHandler),
         (r"/admin/watch/data", AdminWatchDataHandler),
+        (r"/admin/watch/log", AdminCrawlLogHandler),
+        (r"/admin/watch/schedule", AdminCrawlScheduleHandler),
         (r"/admin/agent/config", AdminAssistantConfigHandler),
         (r"/admin/agent/usage", AdminAssistantUsageHandler),
         (r"/dashboard", DashboardHandler),
@@ -123,6 +126,8 @@ def make_app():
         (r"/admin/api/watch/source", AdminWatchSourceApiHandler),
         (r"/admin/api/watch/collect", AdminWatchCollectApiHandler),
         (r"/admin/api/watch/data", AdminWatchDataApiHandler),
+        (r"/admin/api/watch/log", AdminCrawlLogApiHandler),
+        (r"/admin/api/watch/schedule", AdminCrawlScheduleApiHandler),
         (r"/admin/api/assistant", AdminAssistantApiHandler),
         (r"/dashboard/api/stats", DashboardStatsApiHandler),
         (r"/dashboard/api/component", DashboardComponentApiHandler),
@@ -136,6 +141,9 @@ if __name__=="__main__":
     server.listen(10086)
     #自动CPU核心数
     server.start()
+    
+    # 启动定时采集调度器
+    start_scheduler()
     
     print("====== server 启动成功 ====== 端口：10086 ======",flush=True)
     tornado.ioloop.IOLoop.current().start()
