@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据仓库 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+    <style>
+        body { background: #0a0e27; margin: 0; padding: 0; min-height: 100vh; }
+        .container { padding: 20px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .search-box { display: flex; gap: 10px; align-items: center; }
+        .search-box .layui-input { width: 200px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; }
+        .search-box .layui-input::placeholder { color: rgba(255,255,255,0.4); }
+        .search-box select { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 8px 12px; border-radius: 8px; }
+        .search-box select option { background: #1a1a3e; color: #fff; }
+        .btn-search { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: #fff; }
+        .btn-batch-delete { background: rgba(255,87,34,0.2); border: 1px solid rgba(255,87,34,0.3); color: #ff5722; }
+        .btn-ai { background: linear-gradient(135deg, #f093fb, #f5576c); border: none; color: #fff; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: rgba(102,126,234,0.2); color: #fff; padding: 12px; text-align: left; font-weight: 500; }
+        td { padding: 12px; color: rgba(255,255,255,0.8); border-bottom: 1px solid rgba(255,255,255,0.05); }
+        tr:hover td { background: rgba(102,126,234,0.05); }
+        .layui-btn { border-radius: 8px; }
+        .pagination-wrap { display: flex; justify-content: center; margin-top: 20px; }
+        .title-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .source-tag { padding: 3px 8px; background: rgba(102,126,234,0.15); border-radius: 4px; font-size: 12px; color: #667eea; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div class="container">
+    <div class="toolbar">
+        <div class="search-box">
+            <input type="text" id="keyword" placeholder="搜索标题/作者/内容" class="layui-input">
+            <select id="source-filter">
+                <option value="0">全部数据源</option>
+            </select>
+            <button class="layui-btn" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
+            <button class="layui-btn layui-btn-primary" id="btn-reset" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);"><i class="fas fa-redo"></i> 重置</button>
+        </div>
+        <div>
+            <button class="layui-btn btn-batch-delete" id="btn-batch-delete" style="display:none;"><i class="fas fa-trash"></i> 批量删除</button>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th width="40"><input type="checkbox" id="check-all"></th>
+                <th width="60">ID</th>
+                <th width="100">数据源</th>
+                <th>标题</th>
+                <th width="100">作者</th>
+                <th width="150">发布时间</th>
+                <th width="150">采集时间</th>
+                <th width="120">操作</th>
+            </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+    </table>
+
+    <div class="pagination-wrap">
+        <div id="pagination"></div>
+    </div>
+</div>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['layer', 'jquery', 'laypage'], function(){
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var laypage = layui.laypage;
+
+    var currentPage = 1;
+    var totalCount = 0;
+    var selectedIds = [];
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    function loadSources() {
+        $.ajax({
+            url: '/admin/api/watch/source?action=enabled',
+            type: 'GET',
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    var html = '<option value="0">全部数据源</option>';
+                    res.data.forEach(function(s){
+                        html += '<option value="' + s.id + '">' + escapeHtml(s.source_name) + '</option>';
+                    });
+                    $('#source-filter').html(html);
+                }
+            }
+        });
+    }
+
+    function loadData(page) {
+        var keyword = $('#keyword').val();
+        var sourceId = $('#source-filter').val();
+        $.ajax({
+            url: '/admin/api/watch/data',
+            type: 'GET',
+            data: { page: page, limit: 20, keyword: keyword, source_id: sourceId },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    totalCount = res.count;
+                    renderTable(res.data);
+                    renderPagination(page);
+                }
+            }
+        });
+    }
+
+    function renderTable(dataList) {
+        var html = '';
+        if(dataList.length === 0){
+            html = '<tr><td colspan="8" style="text-align:center; color: rgba(255,255,255,0.4); padding: 40px;">暂无采集数据</td></tr>';
+        } else {
+            dataList.forEach(function(d){
+                html += '<tr>' +
+                    '<td><input type="checkbox" class="row-check" value="' + d.id + '"></td>' +
+                    '<td>' + d.id + '</td>' +
+                    '<td><span class="source-tag">' + escapeHtml(d.source_name) + '</span></td>' +
+                    '<td class="title-cell" title="' + escapeHtml(d.title) + '">' + escapeHtml(d.title) + '</td>' +
+                    '<td>' + escapeHtml(d.author || '-') + '</td>' +
+                    '<td>' + escapeHtml(d.publish_time || '-') + '</td>' +
+                    '<td>' + d.collected_at + '</td>' +
+                    '<td>' +
+                        '<button class="layui-btn layui-btn-xs" style="background: rgba(240,147,251,0.2); border: 1px solid rgba(240,147,251,0.3); color: #f093fb;" onclick="aiDeepCollect(' + d.id + ')"><i class="fas fa-magic"></i> AI</button> ' +
+                        '<button class="layui-btn layui-btn-danger layui-btn-xs" onclick="deleteData(' + d.id + ')"><i class="fas fa-trash"></i></button>' +
+                    '</td>' +
+                '</tr>';
+            });
+        }
+        $('#table-body').html(html);
+        updateBatchDeleteBtn();
+    }
+
+    function renderPagination(page) {
+        laypage.render({
+            elem: 'pagination',
+            count: totalCount,
+            limit: 20,
+            curr: page,
+            theme: '#667eea',
+            jump: function(obj, first){
+                if(!first){
+                    loadData(obj.curr);
+                }
+            }
+        });
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function updateBatchDeleteBtn() {
+        selectedIds = [];
+        $('.row-check:checked').each(function(){
+            selectedIds.push($(this).val());
+        });
+        $('#btn-batch-delete').toggle(selectedIds.length > 0);
+    }
+
+    $('#check-all').change(function(){
+        var checked = $(this).prop('checked');
+        $('.row-check').prop('checked', checked);
+        updateBatchDeleteBtn();
+    });
+
+    $(document).on('change', '.row-check', function(){
+        updateBatchDeleteBtn();
+    });
+
+    window.deleteData = function(dataId) {
+        layer.confirm('确定要删除该数据吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/watch/data',
+                type: 'DELETE',
+                contentType: 'application/json',
+                data: JSON.stringify({ ids: [parseInt(dataId)] }),
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadData(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                }
+            });
+            layer.close(index);
+        });
+    };
+
+    window.aiDeepCollect = function(dataId) {
+        layer.msg('AI深度采集功能将在后续任务中实现', {icon: 0});
+    };
+
+    $('#btn-search').click(function(){ currentPage = 1; loadData(1); });
+    $('#btn-reset').click(function(){ $('#keyword').val(''); $('#source-filter').val('0'); currentPage = 1; loadData(1); });
+
+    $('#btn-batch-delete').click(function(){
+        if(selectedIds.length === 0) return;
+        layer.confirm('确定要删除选中的 ' + selectedIds.length + ' 条数据吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/watch/data',
+                type: 'DELETE',
+                contentType: 'application/json',
+                data: JSON.stringify({ ids: selectedIds.map(Number) }),
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadData(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                }
+            });
+            layer.close(index);
+        });
+    });
+
+    loadSources();
+    loadData(1);
+});
+</script>
+</body>
+</html>

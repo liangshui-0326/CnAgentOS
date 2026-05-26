@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>功能列表 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/css/all.min.css') }}">
+    <style>
+        body { background: #f5f5f5; margin: 0; padding: 0; }
+        .search-bar { padding: 15px; background: #fff; margin-bottom: 15px; }
+        .layui-table-cell { overflow: visible !important; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div style="padding: 15px;">
+    <div class="search-bar">
+        <div class="layui-form">
+            <div class="layui-inline">
+                <input type="text" id="keyword" placeholder="搜索功能名称/编码" class="layui-input" style="width: 200px;">
+            </div>
+            <div class="layui-inline">
+                <button class="layui-btn layui-btn-normal" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
+                <button class="layui-btn layui-btn-primary" id="btn-reset"><i class="fas fa-redo"></i> 重置</button>
+            </div>
+            <div class="layui-inline" style="float: right;">
+                <button class="layui-btn" id="btn-add"><i class="fas fa-plus"></i> 新增功能</button>
+                <button class="layui-btn layui-btn-danger" id="btn-batch-delete"><i class="fas fa-trash-alt"></i> 批量删除</button>
+            </div>
+        </div>
+    </div>
+
+    <table id="function-table" lay-filter="function-table"></table>
+</div>
+
+<script type="text/html" id="toolbar">
+    <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+    <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="delete"><i class="fas fa-trash"></i> 删除</a>
+</script>
+
+<script type="text/html" id="is-enabled-tpl">
+    {% raw '{{# if(d.is_enabled == 1){ }}' %}
+        <span style="color: #5fb878;"><i class="fas fa-check-circle"></i> 启用</span>
+    {% raw '{{# } else { }}' %}
+        <span style="color: #ff5722;"><i class="fas fa-times-circle"></i> 禁用</span>
+    {% raw '{{# } }}' %}
+</script>
+
+<script type="text/html" id="form-tpl">
+    <form class="layui-form" id="data-form" lay-filter="data-form" style="padding: 20px;">
+        {% raw xsrf_form_html() %}
+        <input type="hidden" name="id" value="">
+        <div class="layui-form-item">
+            <label class="layui-form-label">上级功能</label>
+            <div class="layui-input-block">
+                <select name="parent_id" id="parent-select">
+                    <option value="0">顶级功能</option>
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">功能名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="func_name" lay-verify="required" placeholder="请输入功能名称" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">功能编码</label>
+            <div class="layui-input-block">
+                <input type="text" name="func_code" lay-verify="required" placeholder="请输入功能编码（唯一）" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">菜单URL</label>
+            <div class="layui-input-block">
+                <input type="text" name="menu_url" placeholder="请输入菜单URL（可选）" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">图标</label>
+            <div class="layui-input-block">
+                <input type="text" name="icon" placeholder="如：fas fa-home" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">排序</label>
+            <div class="layui-input-block">
+                <input type="number" name="sort_order" value="0" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <input type="radio" name="is_enabled" value="1" title="启用" checked>
+                <input type="radio" name="is_enabled" value="0" title="禁用">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="submit-form">保存</button>
+                <button type="reset" class="layui-btn layui-btn-primary">重置</button>
+            </div>
+        </div>
+    </form>
+</script>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    table.render({
+        elem: '#function-table',
+        url: '/admin/api/function',
+        method: 'get',
+        page: true,
+        limit: 20,
+        limits: [10, 20, 50, 100],
+        cols: [[
+            {type: 'checkbox', fixed: 'left'},
+            {type: 'numbers', title: '序号', width: 80, fixed: 'left'},
+            {field: 'id', title: 'ID', width: 80, hide: true},
+            {field: 'func_name', title: '功能名称', minWidth: 150},
+            {field: 'func_code', title: '功能编码', width: 150},
+            {field: 'parent_name', title: '上级功能', width: 150},
+            {field: 'menu_url', title: '菜单URL', minWidth: 150},
+            {field: 'sort_order', title: '排序', width: 80, sort: true},
+            {field: 'is_enabled', title: '状态', width: 100, templet: '#is-enabled-tpl'},
+            {title: '操作', width: 180, toolbar: '#toolbar', fixed: 'right'}
+        ]],
+        parseData: function(res){
+            return {
+                "code": res.code,
+                "msg": res.msg,
+                "count": res.count,
+                "data": res.data
+            };
+        }
+    });
+
+    function loadParentOptions() {
+        $.get('/admin/api/function/tree', function(res){
+            if(res.code === 0){
+                var html = '<option value="0">顶级功能</option>';
+                res.parents.forEach(function(p){
+                    html += '<option value="' + p.id + '">' + p.func_name + '</option>';
+                });
+                $('#parent-select').html(html);
+                form.render('select');
+            }
+        });
+    }
+
+    $('#btn-add').click(function(){
+        loadParentOptions();
+        layer.open({
+            type: 1,
+            title: '新增功能',
+            area: ['700px', '680px'],
+            content: $('#form-tpl').html(),
+            success: function(layero, index){
+                form.render();
+                form.on('submit(submit-form)', function(formData){
+                    var field = formData.field;
+                    field.action = 'add';
+                    var loadIndex = layer.load(1);
+                    $.ajax({
+                        url: '/admin/api/function',
+                        type: 'POST',
+                        data: field,
+                        dataType: 'json',
+                        success: function(res){
+                            layer.close(loadIndex);
+                            if(res.code === 0){
+                                layer.msg(res.msg, {icon: 1});
+                                layer.close(index);
+                                table.reload('function-table');
+                            } else {
+                                layer.msg(res.msg, {icon: 2});
+                            }
+                        },
+                        error: function(xhr){
+                            layer.close(loadIndex);
+                            layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                        }
+                    });
+                    return false;
+                });
+            }
+        });
+    });
+
+    table.on('tool(function-table)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'edit'){
+            loadParentOptions();
+            layer.open({
+                type: 1,
+                title: '编辑功能',
+                area: ['700px', '680px'],
+                content: $('#form-tpl').html(),
+                success: function(layero, index){
+                    form.render();
+                    form.val('data-form', {
+                        "id": data.id,
+                        "parent_id": data.parent_id,
+                        "func_name": data.func_name,
+                        "func_code": data.func_code,
+                        "menu_url": data.menu_url,
+                        "icon": data.icon,
+                        "sort_order": data.sort_order,
+                        "is_enabled": data.is_enabled,
+                        "description": data.description
+                    });
+                    setTimeout(function(){ form.render(); }, 100);
+                    form.on('submit(submit-form)', function(formData){
+                        var field = formData.field;
+                        field.action = 'edit';
+                        var loadIndex = layer.load(1);
+                        $.ajax({
+                            url: '/admin/api/function',
+                            type: 'POST',
+                            data: field,
+                            dataType: 'json',
+                            success: function(res){
+                                layer.close(loadIndex);
+                                if(res.code === 0){
+                                    layer.msg(res.msg, {icon: 1});
+                                    layer.close(index);
+                                    table.reload('function-table');
+                                } else {
+                                    layer.msg(res.msg, {icon: 2});
+                                }
+                            },
+                            error: function(xhr){
+                                layer.close(loadIndex);
+                                layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                            }
+                        });
+                        return false;
+                    });
+                }
+            });
+        } else if(obj.event === 'delete'){
+            layer.confirm('确定要删除该功能吗？', {icon: 3}, function(idx){
+                $.ajax({
+                    url: '/admin/api/function',
+                    type: 'DELETE',
+                    data: JSON.stringify({ids: [data.id]}),
+                    dataType: 'json',
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg(res.msg, {icon: 1});
+                            table.reload('function-table');
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                    }
+                });
+                layer.close(idx);
+            });
+        }
+    });
+
+    $('#btn-batch-delete').click(function(){
+        var checkStatus = table.checkStatus('function-table');
+        if(checkStatus.data.length === 0){
+            return layer.msg('请选择要删除的数据', {icon: 2});
+        }
+        layer.confirm('确定要批量删除选中的功能吗？', {icon: 3}, function(idx){
+            var ids = checkStatus.data.map(function(item){ return item.id; });
+            $.ajax({
+                url: '/admin/api/function',
+                type: 'DELETE',
+                data: JSON.stringify({ids: ids}),
+                dataType: 'json',
+                success: function(res){
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        table.reload('function-table');
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                }
+            });
+            layer.close(idx);
+        });
+    });
+
+    $('#btn-search').click(function(){
+        var keyword = $('#keyword').val();
+        table.reload('function-table', {
+            where: {keyword: keyword},
+            page: {curr: 1}
+        });
+    });
+
+    $('#btn-reset').click(function(){
+        $('#keyword').val('');
+        table.reload('function-table', {
+            where: {keyword: ''},
+            page: {curr: 1}
+        });
+    });
+});
+</script>
+</body>
+</html>

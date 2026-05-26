@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型列表 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+    <style>
+        body { background: #0a0e27; margin: 0; padding: 0; min-height: 100vh; }
+        .model-container { padding: 20px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .search-box { display: flex; gap: 10px; }
+        .search-box .layui-input { width: 250px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; }
+        .search-box .layui-input::placeholder { color: rgba(255,255,255,0.4); }
+        .btn-add { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: #fff; }
+        .model-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .model-card {
+            background: linear-gradient(145deg, rgba(30,35,70,0.9) 0%, rgba(20,25,55,0.95) 100%);
+            border: 1px solid rgba(102,126,234,0.2);
+            border-radius: 16px;
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        .model-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(102,126,234,0.5);
+            box-shadow: 0 20px 40px rgba(102,126,234,0.15);
+        }
+        .model-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+        }
+        .model-card.is-default::before {
+            background: linear-gradient(90deg, #f093fb, #f5576c, #ffd700);
+        }
+        .model-card.is-disabled { opacity: 0.5; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+        .model-icon {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; color: #fff;
+        }
+        .card-badges { display: flex; gap: 6px; }
+        .badge {
+            padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500;
+        }
+        .badge-default { background: linear-gradient(135deg, #f093fb, #f5576c); color: #fff; }
+        .badge-enabled { background: rgba(95,184,120,0.2); color: #5fb878; }
+        .badge-disabled { background: rgba(255,87,34,0.2); color: #ff5722; }
+        .model-name { font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+        .model-code { font-size: 12px; color: rgba(255,255,255,0.4); margin-bottom: 16px; }
+        .model-desc { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 16px; min-height: 36px; }
+        .model-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+        .info-item { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 10px; }
+        .info-label { font-size: 11px; color: rgba(255,255,255,0.4); margin-bottom: 4px; }
+        .info-value { font-size: 13px; color: rgba(255,255,255,0.8); word-break: break-all; }
+        .stats-row { display: flex; gap: 15px; margin-bottom: 16px; padding: 12px; background: rgba(255,255,255,0.03); border-radius: 10px; }
+        .stat-item { flex: 1; text-align: center; }
+        .stat-value { font-size: 16px; font-weight: 600; color: #667eea; }
+        .stat-label { font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+        .card-actions { display: flex; gap: 8px; }
+        .card-actions .layui-btn { flex: 1; margin: 0; border-radius: 8px; }
+        .btn-test { background: linear-gradient(135deg, #11998e, #38ef7d); border: none; color: #fff; }
+        .btn-edit { background: rgba(102,126,234,0.2); border: 1px solid rgba(102,126,234,0.3); color: #667eea; }
+        .btn-delete { background: rgba(255,87,34,0.2); border: 1px solid rgba(255,87,34,0.3); color: #ff5722; }
+        .btn-default { background: rgba(240,147,251,0.2); border: 1px solid rgba(240,147,251,0.3); color: #f093fb; }
+        .pagination-wrap { display: flex; justify-content: center; margin-top: 30px; }
+        .empty-state { text-align: center; padding: 60px 20px; color: rgba(255,255,255,0.4); }
+        .empty-state i { font-size: 48px; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div class="model-container">
+    <div class="toolbar">
+        <div class="search-box">
+            <input type="text" id="keyword" placeholder="搜索模型名称/编码" class="layui-input">
+            <button class="layui-btn" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
+            <button class="layui-btn layui-btn-primary" id="btn-reset" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);"><i class="fas fa-redo"></i> 重置</button>
+        </div>
+        <button class="layui-btn btn-add" id="btn-add"><i class="fas fa-plus"></i> 新增模型</button>
+    </div>
+
+    <div class="model-grid" id="model-grid"></div>
+
+    <div class="pagination-wrap">
+        <div id="pagination"></div>
+    </div>
+</div>
+
+<script type="text/html" id="model-form-template">
+    <form class="layui-form" id="model-form" lay-filter="model-form" style="padding: 20px;">
+        <input type="hidden" name="id" id="form-id">
+        <div class="layui-form-item">
+            <label class="layui-form-label">模型名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="model_name" id="form-model-name" placeholder="如：DeepSeek V3" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">模型编码</label>
+            <div class="layui-input-block">
+                <input type="text" name="model_code" id="form-model-code" placeholder="如：deepseek-v3" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API Key</label>
+            <div class="layui-input-block">
+                <input type="text" name="api_key" id="form-api-key" placeholder="请输入API Key" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Base URL</label>
+            <div class="layui-input-block">
+                <input type="text" name="base_url" id="form-base-url" placeholder="如：https://api.example.com/v1" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API Model</label>
+            <div class="layui-input-block">
+                <input type="text" name="api_model" id="form-api-model" placeholder="如：deepseek-v3" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">设为默认</label>
+            <div class="layui-input-block">
+                <input type="radio" name="is_default" value="1" title="是">
+                <input type="radio" name="is_default" value="0" title="否" checked>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <input type="radio" name="is_enabled" value="1" title="启用" checked>
+                <input type="radio" name="is_enabled" value="0" title="禁用">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button type="submit" class="layui-btn" lay-submit lay-filter="submit-form">保存</button>
+                <button type="button" class="layui-btn layui-btn-primary" id="btn-cancel">取消</button>
+            </div>
+        </div>
+    </form>
+</script>
+
+<script type="text/html" id="test-dialog-template">
+    <div style="padding: 20px;">
+        <div class="layui-form-item">
+            <textarea id="test-message" placeholder="请输入测试消息..." class="layui-textarea" style="min-height: 100px;"></textarea>
+        </div>
+        <div id="test-result" style="display:none; margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.3); border-radius: 8px; max-height: 300px; overflow-y: auto;">
+            <div style="color: #5fb878; margin-bottom: 8px;"><i class="fas fa-robot"></i> 模型回复：</div>
+            <div id="test-reply" style="color: rgba(255,255,255,0.8); white-space: pre-wrap; line-height: 1.6;"></div>
+            <div id="test-tokens" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: rgba(255,255,255,0.5);"></div>
+        </div>
+        <div style="margin-top: 15px; text-align: right;">
+            <button class="layui-btn btn-test" id="btn-send-test"><i class="fas fa-paper-plane"></i> 发送</button>
+            <button class="layui-btn layui-btn-primary" id="btn-close-test">关闭</button>
+        </div>
+    </div>
+</script>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['form', 'layer', 'jquery', 'laypage'], function(){
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var laypage = layui.laypage;
+
+    var currentPage = 1;
+    var totalCount = 0;
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    function loadModels(page) {
+        var keyword = $('#keyword').val();
+        $.ajax({
+            url: '/admin/api/model',
+            type: 'GET',
+            data: { page: page, limit: 6, keyword: keyword },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    totalCount = res.count;
+                    renderCards(res.data);
+                    renderPagination(page);
+                }
+            }
+        });
+    }
+
+    function renderCards(models) {
+        var html = '';
+        if(models.length === 0){
+            html = '<div class="empty-state" style="grid-column: 1/-1;"><i class="fas fa-brain"></i><p>暂无模型数据</p></div>';
+        } else {
+            models.forEach(function(m){
+                var statsHtml = '';
+                $.ajax({
+                    url: '/admin/api/model?action=stats&model_id=' + m.id,
+                    type: 'GET',
+                    dataType: 'json',
+                    async: false,
+                    success: function(res){
+                        if(res.code === 0){
+                            var s = res.data;
+                            statsHtml = '<div class="stats-row">' +
+                                '<div class="stat-item"><div class="stat-value">' + s.call_count + '</div><div class="stat-label">调用次数</div></div>' +
+                                '<div class="stat-item"><div class="stat-value">' + formatTokens(s.total_tokens) + '</div><div class="stat-label">总Token</div></div>' +
+                                '<div class="stat-item"><div class="stat-value">' + formatTokens(s.total_prompt) + '</div><div class="stat-label">输入Token</div></div>' +
+                                '</div>';
+                        }
+                    }
+                });
+
+                html += '<div class="model-card ' + (m.is_default == 1 ? 'is-default' : '') + ' ' + (m.is_enabled == 0 ? 'is-disabled' : '') + '">' +
+                    '<div class="card-header">' +
+                        '<div class="model-icon"><i class="fas fa-brain"></i></div>' +
+                        '<div class="card-badges">' +
+                            (m.is_default == 1 ? '<span class="badge badge-default"><i class="fas fa-star"></i> 默认</span>' : '') +
+                            (m.is_enabled == 1 ? '<span class="badge badge-enabled">启用</span>' : '<span class="badge badge-disabled">禁用</span>') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="model-name">' + escapeHtml(m.model_name) + '</div>' +
+                    '<div class="model-code">' + escapeHtml(m.model_code) + '</div>' +
+                    '<div class="model-desc">' + escapeHtml(m.description || '暂无描述') + '</div>' +
+                    '<div class="model-info">' +
+                        '<div class="info-item"><div class="info-label">Base URL</div><div class="info-value">' + escapeHtml(m.base_url) + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">API Model</div><div class="info-value">' + escapeHtml(m.api_model) + '</div></div>' +
+                    '</div>' +
+                    statsHtml +
+                    '<div class="card-actions">' +
+                        '<button class="layui-btn btn-test" onclick="openTestDialog(' + m.id + ',\'' + escapeHtml(m.model_name) + '\')"><i class="fas fa-comment-dots"></i> 测试</button>' +
+                        '<button class="layui-btn btn-edit" onclick="openModelForm(\'edit\', ' + JSON.stringify(m).replace(/'/g, "\\'") + ')"><i class="fas fa-edit"></i> 编辑</button>' +
+                        (m.is_default == 0 ? '<button class="layui-btn btn-default" onclick="setDefaultModel(' + m.id + ')"><i class="fas fa-star"></i> 默认</button>' : '') +
+                        '<button class="layui-btn btn-delete" onclick="deleteModel(' + m.id + ')"><i class="fas fa-trash"></i> 删除</button>' +
+                    '</div>' +
+                '</div>';
+            });
+        }
+        $('#model-grid').html(html);
+    }
+
+    function renderPagination(page) {
+        laypage.render({
+            elem: 'pagination',
+            count: totalCount,
+            limit: 6,
+            curr: page,
+            theme: '#667eea',
+            jump: function(obj, first){
+                if(!first){
+                    loadModels(obj.curr);
+                }
+            }
+        });
+    }
+
+    function formatTokens(n) {
+        if(n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+        if(n >= 1000) return (n/1000).toFixed(1) + 'K';
+        return n;
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    window.openModelForm = function(action, data) {
+        var title = action === 'add' ? '新增模型' : '编辑模型';
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['650px', '680px'],
+            content: $('#model-form-template').html(),
+            success: function(layero, index){
+                form.render();
+                if(action === 'edit' && data){
+                    $('#form-id').val(data.id);
+                    $('#form-model-name').val(data.model_name);
+                    $('#form-model-code').val(data.model_code);
+                    $('#form-api-key').val(data.api_key);
+                    $('#form-base-url').val(data.base_url);
+                    $('#form-api-model').val(data.api_model);
+                    $('input[name="is_default"][value="' + data.is_default + '"]').prop('checked', true);
+                    $('input[name="is_enabled"][value="' + data.is_enabled + '"]').prop('checked', true);
+                    $('textarea[name="description"]').val(data.description || '');
+                }
+                form.render('radio');
+
+                $('#btn-cancel').click(function(){ layer.close(index); });
+
+                form.on('submit(submit-form)', function(formData){
+                    var field = formData.field;
+                    field.action = action;
+                    var loadIndex = layer.load(1);
+                    $.ajax({
+                        url: '/admin/api/model',
+                        type: 'POST',
+                        data: field,
+                        dataType: 'json',
+                        success: function(res){
+                            layer.close(loadIndex);
+                            if(res.code === 0){
+                                layer.msg(res.msg, {icon: 1});
+                                layer.close(index);
+                                loadModels(currentPage);
+                            } else {
+                                layer.msg(res.msg, {icon: 2});
+                            }
+                        },
+                        error: function(xhr){
+                            layer.close(loadIndex);
+                            layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                        }
+                    });
+                    return false;
+                });
+            }
+        });
+    };
+
+    window.openTestDialog = function(modelId, modelName) {
+        layer.open({
+            type: 1,
+            title: '对话测试 - ' + modelName,
+            area: ['550px', '500px'],
+            content: $('#test-dialog-template').html(),
+            success: function(layero, index){
+                $('#test-result').hide();
+                $('#test-reply').text('');
+                var isStreaming = false;
+                var eventSource = null;
+
+                $('#btn-send-test').click(function(){
+                    var message = $('#test-message').val().trim();
+                    if(!message){
+                        return layer.msg('请输入测试消息', {icon: 2});
+                    }
+                    if(isStreaming){
+                        return layer.msg('请等待当前回复完成', {icon: 2});
+                    }
+
+                    isStreaming = true;
+                    $('#test-reply').text('');
+                    $('#test-tokens').html('<i class="fas fa-spinner fa-spin"></i> 正在生成回复...');
+                    $('#test-result').show();
+                    $('#btn-send-test').prop('disabled', true).css('opacity', 0.5);
+
+                    var xsrfHeader = {};
+                    xsrfHeader['X-Xsrftoken'] = xsrfToken;
+
+                    fetch('/admin/api/model/test', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            ...xsrfHeader
+                        },
+                        body: 'id=' + modelId + '&message=' + encodeURIComponent(message)
+                    }).then(function(response) {
+                        if(!response.ok) {
+                            throw new Error('网络响应异常');
+                        }
+                        var reader = response.body.getReader();
+                        var decoder = new TextDecoder('utf-8');
+                        var buffer = '';
+
+                        function readStream() {
+                            return reader.read().then(function({done, value}) {
+                                if(done) {
+                                    isStreaming = false;
+                                    $('#btn-send-test').prop('disabled', false).css('opacity', 1);
+                                    loadModels(currentPage);
+                                    return;
+                                }
+                                buffer += decoder.decode(value, {stream: true});
+                                var lines = buffer.split('\n');
+                                buffer = lines.pop() || '';
+
+                                lines.forEach(function(line) {
+                                    if(line.startsWith('data: ')) {
+                                        try {
+                                            var data = JSON.parse(line.slice(6));
+                                            if(data.type === 'chunk') {
+                                                var currentText = $('#test-reply').text();
+                                                $('#test-reply').text(currentText + data.content);
+                                                var resultDiv = document.getElementById('test-result');
+                                                resultDiv.scrollTop = resultDiv.scrollHeight;
+                                            } else if(data.type === 'done') {
+                                                $('#test-tokens').html(
+                                                    '<i class="fas fa-chart-bar"></i> Prompt: ' + data.prompt_tokens + ' | ' +
+                                                    'Completion: ' + data.completion_tokens + ' | ' +
+                                                    'Total: ' + data.total_tokens
+                                                );
+                                            } else if(data.type === 'error') {
+                                                $('#test-tokens').html('<span style="color: #ff5722;"><i class="fas fa-exclamation-circle"></i> 错误：' + data.message + '</span>');
+                                                isStreaming = false;
+                                                $('#btn-send-test').prop('disabled', false).css('opacity', 1);
+                                            }
+                                        } catch(e) {}
+                                    }
+                                });
+                                return readStream();
+                            });
+                        }
+                        return readStream();
+                    }).catch(function(err) {
+                        isStreaming = false;
+                        $('#btn-send-test').prop('disabled', false).css('opacity', 1);
+                        $('#test-tokens').html('<span style="color: #ff5722;"><i class="fas fa-exclamation-circle"></i> 请求失败：' + err.message + '</span>');
+                    });
+                });
+                $('#btn-close-test').click(function(){ layer.close(index); });
+            }
+        });
+    };
+
+    window.deleteModel = function(modelId) {
+        layer.confirm('确定要删除该模型吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/model',
+                type: 'DELETE',
+                contentType: 'application/json',
+                data: JSON.stringify({ id: modelId }),
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadModels(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                },
+                error: function(xhr){
+                    layer.close(loadIndex);
+                    layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                }
+            });
+            layer.close(index);
+        });
+    };
+
+    window.setDefaultModel = function(modelId) {
+        layer.confirm('确定要将此模型设为默认模型吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/model',
+                type: 'POST',
+                data: { action: 'edit', id: modelId, is_default: 1 },
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadModels(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                },
+                error: function(xhr){
+                    layer.close(loadIndex);
+                    layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                }
+            });
+            layer.close(index);
+        });
+    };
+
+    $('#btn-add').click(function(){ openModelForm('add'); });
+    $('#btn-search').click(function(){ currentPage = 1; loadModels(1); });
+    $('#btn-reset').click(function(){ $('#keyword').val(''); currentPage = 1; loadModels(1); });
+
+    loadModels(1);
+});
+</script>
+</body>
+</html>

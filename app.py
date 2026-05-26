@@ -11,7 +11,19 @@ from tornado.httpserver import HTTPServer
 #引入auth-controllers层
 from app.controllers.auth import LoginHandler, LogoutHandler
 from app.controllers.home import IndexHandler
-from app.controllers.dashboard import DashboardHandler, DashboardComponentHandler, DashboardStatsApiHandler, DashboardComponentApiHandler
+from app.controllers.chat import ChatHandler, ChatSendHandler, ChatHistoryApiHandler, ChatClearHandler
+#引入后台管理-controllers层
+from app.controllers.admin_auth import AdminLoginHandler, AdminLogoutHandler
+from app.controllers.admin_home import AdminDashboardHandler
+from app.controllers.admin_user import AdminUserListHandler, AdminUserApiHandler
+from app.controllers.admin_pages import AdminDashboardPageHandler, AdminUserListPageHandler, AdminSettingsPageHandler
+from app.controllers.admin_function import AdminFunctionListHandler, AdminFunctionApiHandler, AdminFunctionTreeHandler
+from app.controllers.admin_role import AdminRoleListHandler, AdminRoleApiHandler, AdminRoleOptionsHandler
+from app.controllers.admin_permission import AdminPermissionAssignHandler, AdminPermissionApiHandler
+from app.controllers.admin_model import AdminModelListHandler, AdminModelApiHandler, AdminModelTestStreamHandler
+from app.controllers.admin_watch import AdminWatchSourceHandler, AdminWatchSourceApiHandler, AdminWatchCollectHandler, AdminWatchCollectApiHandler, AdminWatchDataHandler, AdminWatchDataApiHandler
+from app.controllers.admin_assistant import AdminAssistantConfigHandler, AdminAssistantApiHandler, AdminAssistantUsageHandler
+from app.controllers.dashboard import DashboardHandler, DashboardStatsApiHandler, DashboardComponentHandler, DashboardComponentApiHandler
 #引入db-model层
 from app.models.db import init_db
 
@@ -71,14 +83,47 @@ def make_app():
         autoreload=True
     )
     return tornado.web.Application([
+        # 前台路由
         (r"/", IndexHandler),
         (r"/login", LoginHandler),
         (r"/auth/login", LoginHandler),
         (r"/auth/logout", LogoutHandler),
-        (r"/admin", IndexHandler),
-        (r"/admin/home", IndexHandler),
+        (r"/chat", ChatHandler),
+        (r"/api/chat/send", ChatSendHandler),
+        (r"/api/chat/history", ChatHistoryApiHandler),
+        (r"/api/chat/clear", ChatClearHandler),
+        # 后台管理路由
+        (r"/admin/auth/login", AdminLoginHandler),
+        (r"/admin/auth/logout", AdminLogoutHandler),
+        (r"/admin", AdminDashboardHandler),
+        # 后台页面内容路由（iframe加载）
+        (r"/admin/dashboard", AdminDashboardPageHandler),
+        (r"/admin/user/list", AdminUserListPageHandler),
+        (r"/admin/settings", AdminSettingsPageHandler),
+        (r"/admin/function/list", AdminFunctionListHandler),
+        (r"/admin/role/list", AdminRoleListHandler),
+        (r"/admin/permission/assign", AdminPermissionAssignHandler),
+        (r"/admin/model/list", AdminModelListHandler),
+        (r"/admin/watch/source", AdminWatchSourceHandler),
+        (r"/admin/watch/collect", AdminWatchCollectHandler),
+        (r"/admin/watch/data", AdminWatchDataHandler),
+        (r"/admin/agent/config", AdminAssistantConfigHandler),
+        (r"/admin/agent/usage", AdminAssistantUsageHandler),
         (r"/dashboard", DashboardHandler),
         (r"/admin/screen/component", DashboardComponentHandler),
+        # 后台API路由
+        (r"/admin/api/user", AdminUserApiHandler),
+        (r"/admin/api/function", AdminFunctionApiHandler),
+        (r"/admin/api/function/tree", AdminFunctionTreeHandler),
+        (r"/admin/api/role", AdminRoleApiHandler),
+        (r"/admin/api/role/options", AdminRoleOptionsHandler),
+        (r"/admin/api/permission", AdminPermissionApiHandler),
+        (r"/admin/api/model", AdminModelApiHandler),
+        (r"/admin/api/model/test", AdminModelTestStreamHandler),
+        (r"/admin/api/watch/source", AdminWatchSourceApiHandler),
+        (r"/admin/api/watch/collect", AdminWatchCollectApiHandler),
+        (r"/admin/api/watch/data", AdminWatchDataApiHandler),
+        (r"/admin/api/assistant", AdminAssistantApiHandler),
         (r"/dashboard/api/stats", DashboardStatsApiHandler),
         (r"/dashboard/api/component", DashboardComponentApiHandler),
     ], **settings)

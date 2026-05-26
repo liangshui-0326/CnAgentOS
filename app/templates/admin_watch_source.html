@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据源管理 - CnAgentOS</title>
+    <link rel="stylesheet" href="{{ static_url('layui/layui-v2.13.6/layui/css/layui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('fontawesome/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+    <style>
+        body { background: #0a0e27; margin: 0; padding: 0; min-height: 100vh; }
+        .container { padding: 20px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .search-box { display: flex; gap: 10px; }
+        .search-box .layui-input { width: 250px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; }
+        .search-box .layui-input::placeholder { color: rgba(255,255,255,0.4); }
+        .btn-add { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: #fff; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: rgba(102,126,234,0.2); color: #fff; padding: 12px; text-align: left; font-weight: 500; }
+        td { padding: 12px; color: rgba(255,255,255,0.8); border-bottom: 1px solid rgba(255,255,255,0.05); }
+        tr:hover td { background: rgba(102,126,234,0.05); }
+        .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; }
+        .badge-enabled { background: rgba(95,184,120,0.2); color: #5fb878; }
+        .badge-disabled { background: rgba(255,87,34,0.2); color: #ff5722; }
+        .btn-edit { background: rgba(102,126,234,0.2); border: 1px solid rgba(102,126,234,0.3); color: #667eea; }
+        .btn-delete { background: rgba(255,87,34,0.2); border: 1px solid rgba(255,87,34,0.3); color: #ff5722; }
+        .layui-btn { border-radius: 8px; }
+        .pagination-wrap { display: flex; justify-content: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+<input type="hidden" id="xsrf_token" value="{{ xsrf_form_html() }}">
+
+<div class="container">
+    <div class="toolbar">
+        <div class="search-box">
+            <input type="text" id="keyword" placeholder="搜索数据源名称/编码" class="layui-input">
+            <button class="layui-btn" id="btn-search"><i class="fas fa-search"></i> 搜索</button>
+            <button class="layui-btn layui-btn-primary" id="btn-reset" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);"><i class="fas fa-redo"></i> 重置</button>
+        </div>
+        <button class="layui-btn btn-add" id="btn-add"><i class="fas fa-plus"></i> 新增数据源</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>数据源名称</th>
+                <th>编码</th>
+                <th>Base URL</th>
+                <th>状态</th>
+                <th>描述</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+    </table>
+
+    <div class="pagination-wrap">
+        <div id="pagination"></div>
+    </div>
+</div>
+
+<script type="text/html" id="source-form-template">
+    <form class="layui-form" id="source-form" lay-filter="source-form" style="padding: 20px;">
+        <input type="hidden" name="id" id="form-id">
+        <div class="layui-form-item">
+            <label class="layui-form-label">数据源名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="source_name" id="form-name" placeholder="如：百度新闻" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">数据源编码</label>
+            <div class="layui-input-block">
+                <input type="text" name="source_code" id="form-code" placeholder="如：baidu_news" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Base URL</label>
+            <div class="layui-input-block">
+                <input type="text" name="base_url" id="form-base-url" placeholder="如：https://www.baidu.com" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">URL Template</label>
+            <div class="layui-input-block">
+                <input type="text" name="url_template" id="form-url-template" placeholder="如：/s" class="layui-input" lay-verify="required">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">请求方法</label>
+            <div class="layui-input-block">
+                <input type="radio" name="method" value="GET" title="GET" checked>
+                <input type="radio" name="method" value="POST" title="POST">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Headers配置</label>
+            <div class="layui-input-block">
+                <textarea name="headers_config" id="form-headers" placeholder='{"User-Agent": "..."}' class="layui-textarea" style="min-height: 80px;"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Params配置</label>
+            <div class="layui-input-block">
+                <textarea name="params_config" id="form-params" placeholder='{"word": "{keyword}", "pn": "{page}"}' class="layui-textarea" style="min-height: 80px;"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Item选择器</label>
+            <div class="layui-input-block">
+                <input type="text" name="item_selector" id="form-item-selector" placeholder="如：.result, c-container" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">字段规则</label>
+            <div class="layui-input-block">
+                <textarea name="field_rules" id="form-field-rules" placeholder='{"title": "h3 a", "url": "h3 a[href]"}' class="layui-textarea" style="min-height: 80px;"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <input type="radio" name="is_enabled" value="1" title="启用" checked>
+                <input type="radio" name="is_enabled" value="0" title="禁用">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button type="submit" class="layui-btn" lay-submit lay-filter="submit-form">保存</button>
+                <button type="button" class="layui-btn layui-btn-primary" id="btn-cancel">取消</button>
+            </div>
+        </div>
+    </form>
+</script>
+
+<script src="{{ static_url('layui/layui-v2.13.6/layui/layui.js') }}"></script>
+<script>
+layui.use(['form', 'layer', 'jquery', 'laypage'], function(){
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var laypage = layui.laypage;
+
+    var currentPage = 1;
+    var totalCount = 0;
+
+    function getXsrfToken() {
+        var hiddenInput = document.getElementById('xsrf_token');
+        if (hiddenInput) {
+            var input = hiddenInput.value;
+            var match = input.match(/value="([^"]+)"/);
+            if (match) return match[1];
+        }
+        return '';
+    }
+    var xsrfToken = getXsrfToken();
+
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)) {
+                xhr.setRequestHeader("X-Xsrftoken", xsrfToken);
+            }
+        }
+    });
+
+    function loadSources(page) {
+        var keyword = $('#keyword').val();
+        $.ajax({
+            url: '/admin/api/watch/source?action=list',
+            type: 'GET',
+            data: { page: page, limit: 20, keyword: keyword },
+            dataType: 'json',
+            success: function(res){
+                if(res.code === 0){
+                    totalCount = res.count;
+                    renderTable(res.data);
+                    renderPagination(page);
+                }
+            }
+        });
+    }
+
+    function renderTable(sources) {
+        var html = '';
+        if(sources.length === 0){
+            html = '<tr><td colspan="7" style="text-align:center; color: rgba(255,255,255,0.4); padding: 40px;">暂无数据源</td></tr>';
+        } else {
+            sources.forEach(function(s){
+                html += '<tr>' +
+                    '<td>' + s.id + '</td>' +
+                    '<td>' + escapeHtml(s.source_name) + '</td>' +
+                    '<td><code style="color: #667eea;">' + escapeHtml(s.source_code) + '</code></td>' +
+                    '<td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(s.base_url) + '</td>' +
+                    '<td>' + (s.is_enabled == 1 ? '<span class="badge badge-enabled">启用</span>' : '<span class="badge badge-disabled">禁用</span>') + '</td>' +
+                    '<td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(s.description || '-') + '</td>' +
+                    '<td>' +
+                        '<button class="layui-btn btn-edit layui-btn-xs" onclick="openSourceForm(\'edit\', ' + JSON.stringify(s).replace(/'/g, "\\'") + ')"><i class="fas fa-edit"></i> 编辑</button> ' +
+                        '<button class="layui-btn btn-delete layui-btn-xs" onclick="deleteSource(' + s.id + ')"><i class="fas fa-trash"></i> 删除</button>' +
+                    '</td>' +
+                '</tr>';
+            });
+        }
+        $('#table-body').html(html);
+    }
+
+    function renderPagination(page) {
+        laypage.render({
+            elem: 'pagination',
+            count: totalCount,
+            limit: 20,
+            curr: page,
+            theme: '#667eea',
+            jump: function(obj, first){
+                if(!first){
+                    loadSources(obj.curr);
+                }
+            }
+        });
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    window.openSourceForm = function(action, data) {
+        var title = action === 'add' ? '新增数据源' : '编辑数据源';
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['750px', '90%'],
+            content: $('#source-form-template').html(),
+            success: function(layero, index){
+                form.render();
+                if(action === 'edit' && data){
+                    $('#form-id').val(data.id);
+                    $('#form-name').val(data.source_name);
+                    $('#form-code').val(data.source_code);
+                    $('#form-base-url').val(data.base_url);
+                    $('#form-url-template').val(data.url_template);
+                    $('input[name="method"][value="' + data.method + '"]').prop('checked', true);
+                    $('#form-headers').val(data.headers_config || '{}');
+                    $('#form-params').val(data.params_config || '{}');
+                    $('#form-item-selector').val(data.item_selector || '');
+                    $('#form-field-rules').val(data.field_rules || '{}');
+                    $('input[name="is_enabled"][value="' + data.is_enabled + '"]').prop('checked', true);
+                    $('textarea[name="description"]').val(data.description || '');
+                }
+                form.render('radio');
+
+                $('#btn-cancel').click(function(){ layer.close(index); });
+
+                form.on('submit(submit-form)', function(formData){
+                    var field = formData.field;
+                    field.action = action;
+                    var loadIndex = layer.load(1);
+                    $.ajax({
+                        url: '/admin/api/watch/source',
+                        type: 'POST',
+                        data: field,
+                        dataType: 'json',
+                        success: function(res){
+                            layer.close(loadIndex);
+                            if(res.code === 0){
+                                layer.msg(res.msg, {icon: 1});
+                                layer.close(index);
+                                loadSources(currentPage);
+                            } else {
+                                layer.msg(res.msg, {icon: 2});
+                            }
+                        },
+                        error: function(xhr){
+                            layer.close(loadIndex);
+                            layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                        }
+                    });
+                    return false;
+                });
+            }
+        });
+    };
+
+    window.deleteSource = function(sourceId) {
+        layer.confirm('确定要删除该数据源吗？', {icon: 3}, function(index){
+            var loadIndex = layer.load(1);
+            $.ajax({
+                url: '/admin/api/watch/source',
+                type: 'DELETE',
+                contentType: 'application/json',
+                data: JSON.stringify({ id: sourceId }),
+                dataType: 'json',
+                success: function(res){
+                    layer.close(loadIndex);
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadSources(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                },
+                error: function(xhr){
+                    layer.close(loadIndex);
+                    layer.msg('请求失败：' + (xhr.responseText || '未知错误'), {icon: 2});
+                }
+            });
+            layer.close(index);
+        });
+    };
+
+    $('#btn-add').click(function(){ openSourceForm('add'); });
+    $('#btn-search').click(function(){ currentPage = 1; loadSources(1); });
+    $('#btn-reset').click(function(){ $('#keyword').val(''); currentPage = 1; loadSources(1); });
+
+    loadSources(1);
+});
+</script>
+</body>
+</html>
